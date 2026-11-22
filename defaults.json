@@ -1,0 +1,9 @@
+{
+  "lora": "",
+  "steps": 25,
+  "guidance": 3.0,
+  "tier": 1024,
+  "negative": "blurry, low quality, deformed hands, extra fingers, bad anatomy, distorted face, watermark, text artifacts",
+  "step_cache": 0,
+  "edit_kv_cache": "auto"
+}

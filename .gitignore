@@ -1,0 +1,16 @@
+# environment and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# your pictures and working files: never in the repository
+outputs/
+uploads/
+work/
+real_photos/
+
+# the tone cards' sample pictures (template_previews/) ship with the project; make_template_previews.py remakes them
+
+# logs
+*.log

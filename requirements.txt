@@ -1,0 +1,6 @@
+# HaloImageStudio: ./install.sh creates .venv and installs these (or: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)
+# mflux brings torch, transformers, opencv-python and pillow with it.
+mflux==0.24.0
+# torchvision is only needed by the click-to-select tool (SAM 2.1 Tiny via transformers); without it the page still works,
+# the "คลิกเลือก" tool just reports this missing package.
+torchvision==0.29.2

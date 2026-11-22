@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>HaloImageStudio</title>
+<style>
+:root{
+  --bg:#f6f5f1;--panel:#ffffff;--soft:#f0eee8;--ink:#1f2328;--mute:#6a6f76;--line:#e3e0d8;
+  --accent:#1f6f5c;--accent-soft:#e3f1ec;--accent-ink:#ffffff;--warn:#b4531a;--warn-soft:#fbeee3;--bad:#b3261e;--ok:#2f7d4f;
+  --radius:12px;--shadow:0 1px 2px rgba(30,30,25,.05),0 4px 14px rgba(30,30,25,.04);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Sukhumvit Set","Helvetica Neue",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0 auto 0 0;font-weight:700;letter-spacing:.2px}
+.chip{display:inline-flex;gap:8px;align-items:center;font-size:13px;padding:5px 11px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+main{display:grid;grid-template-columns:minmax(340px,470px) 1fr;gap:18px;padding:18px 20px 90px;max-width:1500px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:14px 16px 90px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.step{margin:0 0 18px}
+.step:last-child{margin-bottom:0}
+.step>h3{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600;display:flex;gap:8px;align-items:center}
+.step>h3 b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px}
+.lbl{font-size:13px;font-weight:600;margin:14px 0 6px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:10px}
+.tab{border:0;background:transparent;padding:9px 6px;border-radius:8px;font:inherit;font-size:13.5px;color:var(--mute);cursor:pointer;line-height:1.25}
+.tab small{display:block;font-size:11px;opacity:.8}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--accent);font-weight:650;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+textarea,input[type=text],input[type=number],select{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+textarea{min-height:104px;resize:vertical}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px}
+.drop{border:1.5px dashed #cfcbc0;border-radius:12px;padding:22px 14px;text-align:center;color:var(--mute);background:var(--bg);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer}
+.drop svg{width:34px;height:34px;stroke:var(--mute)}
+.drop strong{color:var(--ink);font-weight:600}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop.has{padding:12px}
+.refs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.ref{position:relative;width:84px}
+.ref img{width:84px;height:84px;object-fit:cover;border-radius:9px;border:1px solid var(--line);display:block}
+.ref span{display:block;text-align:center;font-size:11.5px;color:var(--mute);margin-top:2px}
+.ref button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;line-height:1;color:var(--mute)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.tpl{border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:0;cursor:pointer;overflow:hidden;font:inherit;text-align:left}
+.tpl i{display:block;height:72px}
+.tpl span{display:block;padding:6px 8px;font-size:12.5px;line-height:1.25;color:var(--ink)}
+.tpl[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ratios{display:flex;flex-wrap:wrap;gap:8px}
+.ratio{display:flex;flex-direction:column;align-items:center;gap:5px;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 6px;min-width:58px;cursor:pointer;font:inherit;font-size:12.5px;color:var(--ink)}
+.ratio u{display:block;border:2px solid #9aa0a6;border-radius:3px;text-decoration:none}
+.ratio[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
+.ratio[aria-pressed="true"] u{border-color:var(--accent)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.seg.five{grid-template-columns:repeat(5,1fr)}
+#maskCanvas.pick{cursor:pointer}
+.seg button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 4px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.seg button small{display:block;color:var(--mute);font-size:11.5px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
+.meta{font-size:12.5px;color:var(--mute);margin-top:8px}
+details summary{cursor:pointer;font-size:13px;color:var(--mute);padding:4px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
+.go{width:100%;border:0;border-radius:11px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:16px;font-weight:650;padding:13px;margin-top:8px;cursor:pointer}
+.go:disabled{background:#b9c9c3;cursor:not-allowed}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.danger,.cell .danger{color:var(--bad)}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+.msg{font-size:13px;margin-top:10px;padding:9px 11px;border-radius:9px;background:var(--warn-soft);color:var(--warn)}
+.panel2{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fcfbf8;margin-top:12px}
+#maskCanvas{display:block;width:100%;max-width:460px;margin:10px 0 4px;border-radius:10px;border:1px solid var(--line);background:#eceae4;touch-action:none;cursor:crosshair}
+.brush{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.brush span:first-child{font-weight:600}
+.brush input{flex:1;padding:0}
+.badge{min-width:34px;text-align:center;padding:2px 8px;border-radius:999px;background:var(--soft);font-size:12.5px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stage{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.stage img{max-width:100%;max-height:72vh;border-radius:10px;box-shadow:var(--shadow)}
+.bar{height:8px;width:min(420px,100%);background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.empty{color:var(--mute);font-size:14px}
+.batch{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.batch .b{width:88px;height:88px;border-radius:9px;border:2px solid transparent;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mute);overflow:hidden;cursor:pointer;padding:0}
+.batch .b img{width:100%;height:100%;object-fit:cover}
+.batch .b.on{border-color:var(--accent)}
+.statuscard{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:12px 16px}
+.statuscard .meta{margin:0}
+#status:empty::before{content:'พร้อมทำงาน';opacity:.7}
+.jobrows{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.jobrows span{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.jobrows .done{color:var(--accent);font-weight:650}
+.jobrows .running{background:var(--accent);color:var(--accent-ink)}
+.jobrows .error{color:#b3261e}
+.stage img#out{cursor:zoom-in}
+.viewer{position:fixed;inset:0;z-index:60;background:#0c0c0e;display:flex;flex-direction:column;color:#fff}
+.viewer .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px 12px;flex:none}
+.viewer .vname{font-size:12px;opacity:.7;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .vpct{min-width:48px;text-align:center;font-size:13px}
+.viewer .vstage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+.viewer .vstage:active{cursor:grabbing}
+.viewer img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;max-height:none;user-select:none;-webkit-user-drag:none}
+.gal h2{font-size:14px;margin:0 0 10px;color:var(--mute);font-weight:650}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.cell{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.cell img{width:100%;aspect-ratio:1;object-fit:cover;display:block;cursor:pointer}
+.cell div{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;align-items:center;padding:5px 7px}
+.cell button,.cell a{font:inherit;font-size:12px;border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0;text-decoration:none}
+.right{display:grid;gap:18px;align-content:start}
+.resetrow{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.resetrow .hint{margin:0}
+.fab{position:fixed;right:18px;bottom:18px;z-index:20;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:650;padding:12px 18px;box-shadow:0 6px 18px rgba(20,60,50,.28);cursor:pointer;display:flex;gap:8px;align-items:center}
+.fab em{font-style:normal;background:#fff;color:var(--accent);border-radius:999px;min-width:22px;padding:0 6px;font-size:12.5px;text-align:center}
+.tasks{position:fixed;right:18px;bottom:72px;z-index:20;width:min(380px,calc(100vw - 36px));max-height:62vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,20,10,.18);padding:12px}
+.tasks h4{margin:0 0 8px;font-size:14px}
+.task{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.task:first-of-type{border-top:0}
+.task .th{width:48px;height:48px;border-radius:8px;background:var(--soft);display:grid;place-items:center;overflow:hidden;font-size:11px;color:var(--mute)}
+.task .th img{width:100%;height:100%;object-fit:cover}
+.task .tp{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.task .ts{color:var(--mute);font-size:12px}
+.task .mini{height:4px;background:var(--soft);border-radius:2px;margin-top:4px;overflow:hidden}
+.task .mini i{display:block;height:100%;background:var(--accent)}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(30,30,20,.45);display:grid;place-items:center;padding:16px}
+.sheet{background:var(--panel);border-radius:14px;width:min(860px,100%);max-height:85vh;overflow:auto;padding:16px}
+.sheet .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sheet h3{margin:0 auto 0 0;font-size:16px}
+#pickGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+#pickGrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;cursor:pointer;border:2px solid transparent;display:block}
+#pickGrid img:hover{border-color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>HaloImageStudio</h1>
+  <span class="chip"><i class="dot" id="mdot"></i><span id="mtxt">โมเดล…</span></span>
+  <button class="btn" id="qbtn" title="ปิดโปรแกรมนี้ทั้งหมด โมเดลที่ค้างใน RAM จะถูกคืน (เปิดใหม่ด้วย Start HaloImageStudio.command)">ปิดโปรแกรม</button>
+</header>
+
+<main>
+  <section class="card" id="controls">
+    <div class="step">
+      <h3><b>1</b> เลือกโหมด</h3>
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-mode="generate">สร้างภาพ<small>จาก prompt</small></button>
+        <button class="tab" role="tab" data-mode="edit">แก้ไขภาพ<small>ด้วยคำสั่ง</small></button>
+        <button class="tab" role="tab" data-mode="reference">ใช้ภาพอ้างอิง<small>หลายรูป + prompt</small></button>
+      </div>
+    </div>
+
+    <div class="step" id="imgStep" hidden>
+      <h3><b>2</b> <span id="imgTitle">ภาพ</span></h3>
+      <div class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <div><strong id="dropTxt">ลากภาพมาวางที่นี่</strong><br>หรือคลิกเพื่อเลือกไฟล์</div>
+        <button class="btn" id="pickBtn" type="button">เลือกจากภาพที่เคยสร้าง</button>
+      </div>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <div class="refs" id="refs"></div>
+
+      <div id="editTools" hidden>
+        <div class="lbl">ประเภทการแก้ไข</div>
+        <select id="preset"></select>
+        <div class="hint" id="presetHint"></div>
+        <label id="unnamedRow" style="display:none;gap:8px;align-items:center;color:var(--ink);margin-top:8px;font-size:13px"><input type="checkbox" id="unnamedOk"> ไม่ระบุชื่อ ลองดู (ในการทดสอบ ลบสำเร็จ 7 จาก 12 ภาพ เทียบกับ 10 จาก 10 เมื่อพิมพ์ชื่อ)</label>
+        <div id="cutOpts" hidden style="margin-top:8px">
+          <div class="lbl">พื้นหลังที่ได้</div>
+          <select id="cutBg"><option value="transparent">โปร่งใส (PNG)</option><option value="white">สีขาว</option><option value="black">สีดำ</option><option value="grey">สีเทา</option></select>
+        </div>
+
+        <div id="maskPick" hidden>
+          <div class="lbl">เลือกบริเวณที่จะแก้</div>
+          <div class="seg" id="maskSeg">
+            <button data-m="none" aria-pressed="true">ทั้งภาพ<small>ตามคำสั่ง</small></button>
+            <button data-m="text" aria-pressed="false">อัตโนมัติ<small>พิมพ์ชื่อวัตถุ</small></button>
+            <button data-m="paint" aria-pressed="false">คลิก / วาดเอง<small>แก้ได้ แม่นที่สุด</small></button>
+          </div>
+        </div>
+        <div id="textMask" class="panel2" hidden>
+          <input type="text" id="autoMask" placeholder="เช่น เสื้อสีแดง, ใบหน้า, ถ้วยกาแฟ">
+          <div class="hint">ให้โมเดลหาตำแหน่งวัตถุนี้ แล้วแก้เฉพาะ "กรอบสี่เหลี่ยม" รอบวัตถุ (ไม่ใช่ขอบเป๊ะ) ถ้าหาไม่เจอจะแจ้ง error ให้ใช้ "วาดเอง" แทน<br><b>กรอบนี้มองไม่เห็นและแก้ไม่ได้</b> ถ้าอยากเห็นและแก้พื้นที่ได้ ใช้ "คลิก / วาดเอง": คลิกเลือกวัตถุ แล้วใช้ยางลบลบส่วนที่เกิน หรือแปรงเพิ่มส่วนที่ขาด <button class="btn" id="toPaint" type="button">เปลี่ยนไปโหมดคลิก / วาดเอง</button></div>
+        </div>
+        <div id="paintBox" class="panel2" hidden>
+          <div class="seg four" id="toolSeg" style="margin-top:0">
+            <button data-t="draw" aria-pressed="true" title="ระบายเพิ่มบริเวณที่ขาด">แปรง (เพิ่ม)</button>
+            <button data-t="erase" aria-pressed="false" title="ลบบริเวณที่เกินมา">ยางลบ</button>
+            <button data-t="pick" aria-pressed="false" title="คลิกที่วัตถุ โมเดลจะหาขอบให้ ค้างไว้ คลิกซ้ำเพื่อเอาออก เลือกได้หลายชิ้น">คลิกเลือก</button>
+            <button data-t="unpick" aria-pressed="false" title="คลิกที่ส่วนที่ไม่ต้องการ เพื่อเอาออกจากพื้นที่">คลิกเอาออก</button>
+          </div>
+          <div class="seg two" id="refineSeg" style="margin-top:6px" hidden>
+            <button data-t="plus" aria-pressed="false" title="คลิกบนส่วนที่ขาดของวัตถุที่เลือกล่าสุด (คีย์ลัด Shift+คลิก)">＋ เสริมวัตถุล่าสุด</button>
+            <button data-t="minus" aria-pressed="false" title="คลิกบนส่วนที่ไม่เอาของวัตถุที่เลือกล่าสุด (คีย์ลัด Alt+คลิก)">－ ตัดส่วนนี้ออก</button>
+          </div>
+          <div id="levelRow" hidden style="margin-top:6px">
+            <div class="lbl" style="margin:0 0 4px">ขนาดที่เลือกต่อการคลิก 1 ครั้ง</div>
+            <div class="seg four" id="levelSeg">
+              <button data-l="auto" aria-pressed="true" title="ให้โมเดลเลือกเอง (มักได้ทั้งตัว)">อัตโนมัติ</button>
+              <button data-l="0" aria-pressed="false" title="ชิ้นเล็กที่สุด เช่น ปก กระเป๋า ป้ายชื่อ">เล็ก</button>
+              <button data-l="1" aria-pressed="false" title="ชิ้นส่วน เช่น เสื้อ 1 ตัว กางเกง 1 ตัว">ชิ้นส่วน</button>
+              <button data-l="2" aria-pressed="false" title="ใหญ่ที่สุด มักเป็นทั้งตัวคน">ทั้งชิ้น</button>
+            </div>
+          </div>
+          <div class="hint" id="pickHint" hidden></div>
+          <canvas id="maskCanvas"></canvas>
+          <div class="brush"><span>ขนาดแปรง</span><input type="range" id="brush" min="1" max="60" value="20"><span class="badge" id="brushVal">20</span></div>
+          <div class="brush"><span>ขยายขอบ</span><input type="range" id="growRange" min="0" max="12" step="0.1" value="0"><span class="badge" id="growVal">0%</span><button class="btn" id="growReset" title="กลับเป็นค่าเริ่มต้นของงานประเภทนี้">ค่าเริ่มต้น</button></div>
+          <div class="hint" id="growHint"></div>
+          <div class="seg two" id="shapeSeg" style="margin-top:6px">
+            <button data-s="outline" aria-pressed="true" title="วาดใหม่ตามขอบวัตถุ (ขยายตามค่า ขยายขอบ)">ตามขอบวัตถุ</button>
+            <button data-s="box" aria-pressed="false" title="วาดใหม่ในกรอบสี่เหลี่ยมรอบวัตถุ (โมเดลไม่ลอกเงาโครงร่างเดิม)">กรอบสี่เหลี่ยมรอบวัตถุ</button>
+          </div>
+          <div class="hint" id="shapeHint"></div>
+          <div class="tools">
+            <button class="btn" id="undoBtn" title="ย้อนกลับ">↶ ย้อนกลับ</button>
+            <button class="btn" id="redoBtn" title="ทำซ้ำ">↷ ทำซ้ำ</button>
+            <button class="btn" id="maskClear">ล้าง</button>
+            <button class="btn" id="maskInvert">กลับด้าน</button>
+            <button class="btn" id="maskImport">นำเข้ามาสก์</button>
+          </div>
+          <input type="file" id="maskFile" accept="image/*" hidden>
+          <div class="hint">ระบายสีแดงตรงบริเวณที่ต้องการให้แก้ พิกเซลที่ไม่ได้ระบายจะคงเดิมทุกจุด และผลลัพธ์ใช้ขนาดเดิมของภาพ ไฟล์มาสก์นำเข้า: ขาว = แก้, ดำ = คงเดิม</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3><b id="pnum">2</b> <span id="ptitle">อธิบายภาพที่ต้องการ</span></h3>
+      <textarea id="prompt"></textarea>
+      <div class="hint" id="phint"></div>
+    </div>
+
+    <div class="step">
+      <h3><b id="tnum">3</b> โทนภาพ (ไม่บังคับ — เลือกแล้วไม่ต้องเขียนเอง)</h3>
+      <div class="tpls" id="tpls"></div>
+      <div class="hint" id="thint"></div>
+    </div>
+
+    <div class="step">
+      <h3><b id="snum">4</b> ขนาดและคุณภาพ</h3>
+      <div class="ratios" id="ratios"></div>
+      <div class="seg four" id="tiers"></div>
+      <div class="brush" style="margin-top:14px"><span>จำนวนสเต็ป</span><input type="range" id="stepsRange" min="4" max="60" value="25"><span class="badge" id="stepsVal">25</span><button class="btn" id="stepsReset" title="กลับเป็นค่าเริ่มต้น">ค่าเริ่มต้น</button></div>
+      <div class="hint" id="stepsHint"></div>
+      <div class="brush" style="margin-top:14px"><span>CFG</span><input type="range" id="guidRange" min="1" max="8" step="0.5" value="1"><span class="badge" id="guidVal">ปิด</span><button class="btn" id="guidReset" title="กลับเป็นค่าเริ่มต้น">ค่าเริ่มต้น</button></div>
+      <div class="hint" id="guidHint"></div>
+      <div id="loraWrap" hidden>
+        <div class="lbl">LoRA เสริม</div>
+        <select id="lora"><option value="">ไม่ใช้ LoRA</option></select>
+        <div class="brush" id="lscaleRow" style="margin-top:10px" hidden><span>น้ำหนัก LoRA</span><input type="range" id="lscale" min="0" max="2" step="0.1" value="1"><span class="badge" id="lscaleVal">1</span><button class="btn" id="lscaleReset" title="กลับเป็นน้ำหนักที่แนะนำของ LoRA นี้">ค่าเริ่มต้น</button></div>
+        <div class="hint" id="loraHint"></div>
+        <div class="hint" id="loraNote"></div>
+      </div>
+      <div class="meta" id="sizeMeta"></div>
+    </div>
+
+    <details class="step">
+      <summary>ตั้งค่าขั้นสูง</summary>
+      <label class="f" for="neg">สิ่งที่ไม่ต้องการในภาพ (negative prompt)</label>
+      <input type="text" id="neg">
+      <div class="hint">ว่าง = ใช้ค่าเริ่มต้น · พิมพ์ช่องว่าง 1 ตัวถ้าไม่ต้องการ negative เลย</div>
+      <div class="grid2">
+        <div><label class="f" for="seed">Seed (ว่าง = สุ่ม)</label><input type="number" id="seed" min="0"></div>
+      <div id="strWrap"><label class="f" for="strength">ความแรงการแก้ 0.1–1.0</label><input type="number" id="strength" min="0.1" max="1" step="0.05" placeholder="1.0"></div>
+      </div>
+      <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="stepCache" style="width:auto"> เร่งความเร็วด้วย step cache (เร็วขึ้นราว 24%; ในการทดสอบ blind 6 กรณี ภาพนุ่มลงเล็กน้อย จึงปิดเป็นค่าเริ่มต้น)</label>
+    </details>
+
+    <div class="resetrow"><span class="hint" id="savedInfo"></span><button class="btn" id="resetAll" type="button">รีเซ็ตเป็นค่าเริ่มต้น</button></div>
+    <div class="hint" style="margin-top:14px">จำนวนภาพที่สร้างในครั้งเดียว สูงสุด 8 ภาพ (สุ่ม seed ต่างกัน แล้วเลือกใบที่ชอบ)</div>
+    <div class="seg five" id="countSeg"></div>
+    <button class="go" id="go">สร้างภาพ</button>
+    <div class="msg" id="err" hidden></div>
+  </section>
+
+  <div class="right">
+    <section class="card statuscard" id="statusCard">
+      <div class="bar" id="barwrap" hidden><i id="bar"></i></div>
+      <div class="meta" id="status"></div>
+      <div class="jobrows" id="jobRows" hidden></div>
+      <button class="btn" id="cancel" hidden>ยกเลิก</button>
+    </section>
+    <section class="card stage" id="stage">
+      <div class="empty" id="empty">ผลลัพธ์จะแสดงที่นี่</div>
+      <img id="out" hidden alt="ผลลัพธ์" title="คลิกเพื่อขยาย / zoom">
+      <div class="actions" id="outActions" hidden>
+        <button class="btn" id="zoomBtn">ขยาย / zoom</button>
+        <button class="btn" id="useEdit">แก้ภาพนี้ต่อ</button>
+        <button class="btn" id="useRef">ใช้เป็นภาพอ้างอิง</button>
+        <a class="btn" id="dl" download>ดาวน์โหลด</a>
+        <button class="btn danger" id="delBtn">ลบภาพนี้</button>
+      </div>
+      <div class="batch" id="batch" hidden></div>
+    </section>
+    <section class="card gal">
+      <h2>ภาพที่เคยสร้าง</h2>
+      <div id="grid"></div>
+    </section>
+  </div>
+</main>
+
+<button class="fab" id="fab">งาน <em id="fabN">0</em></button>
+<div class="tasks" id="tasks" hidden><h4>งานล่าสุด</h4><div id="taskList"></div></div>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-label="ดูภาพขยาย">
+  <div class="vbar">
+    <button class="btn" id="vprev" hidden title="ภาพก่อนหน้า (←)">◀</button>
+    <span class="vname" id="vname"></span>
+    <button class="btn" id="vnext" hidden title="ภาพถัดไป (→)">▶</button>
+    <button class="btn" id="vminus" title="ย่อ (−)">−</button><span class="vpct" id="vpct">100%</span><button class="btn" id="vplus" title="ขยาย (+)">+</button>
+    <button class="btn" id="vfit" title="พอดีจอ (0)">พอดีจอ</button><button class="btn" id="v100" title="ขนาดจริง (1)">100%</button>
+    <button class="btn" id="vclose" title="ปิด (Esc)">ปิด</button>
+  </div>
+  <div class="vstage" id="vstage"><img id="vimg" alt="" draggable="false"></div>
+</div>
+
+<div class="modal" id="picker" hidden>
+  <div class="sheet">
+    <div class="top"><h3>เลือกจากภาพที่เคยสร้าง</h3><button class="btn" id="pickClose">ปิด</button></div>
+    <div id="pickGrid"></div>
+    <div class="hint" id="pickEmpty" hidden>ยังไม่มีภาพที่สร้างไว้</div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODES = {
+  generate:  {title: 'อธิบายภาพที่ต้องการ', go: 'สร้างภาพ', ph: 'เช่น แมวส้มนั่งริมหน้าต่าง แสงยามเช้า',
+              hint: 'พิมพ์ภาษาไทยได้ แต่ภาษาอังกฤษมักแม่นกว่า (ยังไม่ได้ทดสอบภาษาไทยอย่างจริงจัง)', maxImgs: 0},
+  edit:      {title: 'บอกว่าจะแก้อะไร', go: 'แก้ไขภาพ', ph: '', hint: 'ภาพอื่นๆ จะคงเดิมให้มากที่สุด ใช้เวลาราว 3 นาทีต่อภาพ',
+              maxImgs: 1, imgTitle: 'ภาพต้นฉบับที่จะแก้ (1 รูป)'},
+  reference: {title: 'อธิบายภาพใหม่ที่ต้องการ', go: 'สร้างจากภาพอ้างอิง', ph: 'เช่น ให้คนในภาพที่ 1 ใส่ชุดจากภาพที่ 2 ยืนอยู่ที่ชายหาด',
+              hint: 'เรียกแต่ละรูปว่า "ภาพที่ 1, ภาพที่ 2 …" ตามลำดับที่แนบ', maxImgs: 4, imgTitle: 'ภาพอ้างอิง (สูงสุด 4 รูป · ย่อเหลือ 512 px ตอนประมวลผล)'}
+};
+// Edit types. build(text, auto) turns what the user typed into the instruction sent to the model.
+// These wordings are starting points; only "free" and a masked recolour have been tried on this Mac.
+const PRESETS = [
+  {id: 'free', label: 'แก้ตามคำสั่งอิสระ', mask: null, ph: 'เช่น เปลี่ยนเสื้อเป็นสีแดง / แก้ฟันให้เรียงสวย', hint: '', build: p => p},
+  {id: 'cutout', label: 'ลบพื้นหลัง (ตัดวัตถุออก ไม่ใช้ AI วาดใหม่)', mask: 'paint', cut: true, ph: '(ไม่ต้องพิมพ์อะไร)',
+   hint: 'คลิกเลือกวัตถุหลักที่จะ "เก็บไว้" (ส่วนไหนขาดใช้ ＋ เสริม หรือแปรง ส่วนไหนเกินใช้ยางลบ) แล้วกดปุ่ม ได้ภาพตัดพื้นหลังภายในไม่กี่วินาที ไม่ต้องรอคิวโมเดล ขอบคมตามที่เลือก',
+   build: () => ''},
+  {id: 'remove', label: 'ลบวัตถุ', mask: 'paint', grow: 8, shape: 'box', req: 'พิมพ์ชื่อสิ่งที่จะลบเป็นคำนามสั้นๆ เช่น the man / the bicycle / ขวดแก้ว (หรือติ๊ก "ไม่ระบุชื่อ ลองดู")', autoCounts: true, regionCounts: true, ph: 'ชื่อสิ่งที่จะลบ เป็นคำนามสั้นๆ เช่น the man / the bicycle / ขวดแก้ว (ไม่บังคับ แต่ช่วยมาก)',
+   hint: 'คลิกเลือกวัตถุที่จะลบ (ส่วนไหนขาดใช้ ＋ เสริม ส่วนไหนเกินใช้ยางลบ แล้วดูกรอบสีเหลือง) · **ต้องพิมพ์ชื่อวัตถุเป็นคำนามสั้นๆ** เช่น "the man" / "the bicycle" / "ขวดแก้ว" และอย่าใส่คำบอกสีหรือเสื้อผ้า (ทดสอบแล้ว "the man in the yellow raincoat" โมเดลลบแค่เสื้อกันฝน แต่ "the man" ลบทั้งคน) · ถ้าไม่ใส่ชื่อ (ติ๊กช่อง "ไม่ระบุชื่อ") ได้ผลกับวัตถุทึบง่ายๆ (นาฬิกา แว่น กระเป๋า ตุ้มหู) แต่ขวดแก้ว โหลแก้ว จักรยาน และคนตัวใหญ่ไม่ถูกลบในการทดสอบ · วัตถุโปร่งใสต้องคลิกจนกรอบเหลืองครอบทั้งชิ้น · ถ้าเลือก "ทั้งภาพ" ต้องพิมพ์ชื่อ · โมเดลสร้างส่วนที่วัตถุบังอยู่กลับมาให้',
+   build: (p, a) => `Remove ${p || a || 'the object in the marked area'} completely. Reconstruct whatever it was covering or hiding so the result looks natural and anatomically correct, matching the surrounding texture, lighting and shadows, as if it had never been there. Keep everything else identical.`},
+  {id: 'replace', label: 'เปลี่ยน/แทนที่บริเวณที่เลือก', mask: 'paint', grow: 1.0, req: 'พิมพ์ว่าจะให้กลายเป็นอะไร', ph: 'บริเวณนั้นควรกลายเป็นอะไร เช่น แจกันดอกไม้สีเหลือง',
+   hint: 'ระบายบริเวณที่จะเปลี่ยน แล้วบอกว่าจะให้เป็นอะไร',
+   build: p => `In the marked area: ${p}. Keep everything else identical.`,
+   buildWhole: p => `Edit the image: ${p}. Keep the rest of the image identical.`},
+  {id: 'face', label: 'แก้ใบหน้า (ตา ฟัน ผิว)', mask: 'paint', ph: 'เช่น แก้ตาให้สมมาตร / ทำให้ฟันเรียงสวย (ว่าง = แก้ตาและฟันให้เป็นธรรมชาติ)',
+   hint: 'ระบายเฉพาะส่วนใบหน้าที่จะแก้ จะคงใบหน้าส่วนอื่นเดิมไว้',
+   build: p => `Fix the face details: ${p || 'make the eyes symmetrical and natural and the teeth straight and natural'}. Keep the identity, expression and everything else identical.`},
+  {id: 'outfit', label: 'เปลี่ยนชุด/เสื้อผ้า', mask: null, req: 'พิมพ์ชุดที่ต้องการ', ph: 'เช่น ชุดเดรสสีขาว / เสื้อสูทสีกรมท่า',
+   hint: 'ไม่ต้องระบายก็ได้ แต่ถ้าชุดเดิมกว้างกว่าชุดใหม่ การระบายบริเวณชุดจะแม่นกว่า',
+   build: p => `Change the outfit to ${p}. Keep the face, pose, body and background identical.`},
+  {id: 'bg', label: 'เปลี่ยนพื้นหลัง', mask: null, req: 'พิมพ์พื้นหลังที่ต้องการ', ph: 'เช่น ชายหาดตอนพระอาทิตย์ตก / ห้องสมุดเก่า', hint: '',
+   build: p => `Change the background to ${p}. Keep the subject identical.`},
+  {id: 'outpaint', label: 'ขยายภาพให้กว้างขึ้น', mask: null, ratio: true, ph: 'อยากเห็นอะไรเพิ่ม (ว่างได้) เช่น ห้องทั้งห้องรอบหน้าต่าง',
+   hint: 'เลือกอัตราส่วนที่กว้างกว่าเดิมในหัวข้อ "ขนาดภาพ"',
+   build: p => `Zoom out to show a much wider view: ${p || 'reveal more of the surroundings'}. Keep the original subject identical.`},
+  {id: 'restyle', label: 'เปลี่ยนสไตล์ภาพ', mask: null, req: 'พิมพ์สไตล์ที่ต้องการ', ph: 'เช่น ภาพวาดสีน้ำ / อนิเมะ / ภาพยนตร์', hint: '',
+   build: p => `Redraw this image in the style: ${p}. Keep the composition and subject.`}
+];
+let TEMPLATES = [];   // loaded from /api/templates (templates.json), shared with the CLI
+const RATIOS = [['1:1',1,1],['4:3',4,3],['3:4',3,4],['3:2',3,2],['2:3',2,3],['16:9',16,9],['9:16',9,16],['21:9',21,9]];
+const TIERS = [['เร็วสุด', 256], ['ร่างเร็ว', 512], ['สมดุล', 768], ['ละเอียด', 1024]];   // [what it is good for, side in px]; the button shows the real size
+const COUNTS = [1, 2, 4, 6, 8];   // pictures per order (one random seed each); the server accepts 1-8
+// measured on this Mac without CFG: generate ≈ 1.7 s/step at 768², edit ≈ 4.4 s/step at 1024²; CFG (guidance > 1) runs
+// two passes per step: 6.7 s/step for generation at 1024² with the ChatR LoRA ≈ 2.2x. About 8 s to load the model.
+const STEP_SECONDS = {generate: 1.7 / (768 * 768), edit: 4.4 / (1024 * 1024)};
+const CFG_FACTOR = 2.2;
+const fmtSecs = s => s < 100 ? Math.round(s) + ' วินาที' : (s / 60).toFixed(1) + ' นาที';
+const effGuidance = () => +$('guidRange').value;
+function estimate(area, kind) { return 8 + $('stepsRange').value * area * STEP_SECONDS[kind] * (effGuidance() > 1 ? CFG_FACTOR : 1); }
+
+const st = {mode: 'generate', tpl: null, ratio: '1:1', tier: 768, refs: [], jobs: [], batch: [], count: 1, maskMode: 'none',
+            preset: 'free', growTouched: false, shapeTouched: false, effTimer: null, defaults: {lora: '', steps: 25, guidance: 3, tier: 1024, negative: '', step_cache: 0}, stepsTouched: false, guidTouched: false, timer: null, state: {}, loras: {}, shown: null, batchShown: false, t0: 0, tasks: []};
+const store = {get(k, d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} }};
+// Settings the user changes are kept in the browser and win over defaults.json; "reset" forgets them all.
+const saved = (() => { try { return JSON.parse(store.get('saved', '{}')) || {}; } catch { return {}; } })();
+const SAVED_LABELS = {stepcache: 'step cache', steps: 'สเต็ป', guidance: 'CFG', lora: 'LoRA', lscale: 'น้ำหนัก LoRA', grow: 'ขยายขอบมาสก์', shape: 'รูปทรงพื้นที่', seglevel: 'ขนาดที่เลือกต่อการคลิก', tier: 'ขนาด', ratio: 'อัตราส่วน', count: 'จำนวนภาพ', negative: 'negative', strength: 'ความแรงการแก้'};
+function keep(key, value) { saved[key] = value; store.set('saved', JSON.stringify(saved)); renderSavedInfo(); }
+function forget(key) { delete saved[key]; store.set('saved', JSON.stringify(saved)); renderSavedInfo(); }
+function renderSavedInfo() {
+  const keys = Object.keys(saved);
+  $('savedInfo').textContent = keys.length ? `ค่าที่คุณตั้งเอง ${keys.length} รายการ: ${keys.map(k => SAVED_LABELS[k] || k).join(', ')} (ค่าเริ่มต้นจากผลทดสอบไม่ถูกแก้)` : 'ใช้ค่าเริ่มต้นจากผลทดสอบทั้งหมด';
+  $('resetAll').disabled = !keys.length;
+}
+function resetAll() {
+  for (const k of Object.keys(saved)) delete saved[k];
+  store.set('saved', '{}');
+  st.stepsTouched = false; st.guidTouched = false; st.growTouched = false; st.shapeTouched = false;
+  st.tier = st.defaults.tier; st.ratio = st.mode === 'edit' ? 'orig' : '1:1'; st.count = 1; st._editTouched = false;
+  $('neg').value = ''; $('strength').value = ''; $('lscale').value = 1; $('stepCache').checked = !!st.defaults.step_cache;
+  const sel = $('lora'); sel.value = [...sel.options].some(o => o.value === st.defaults.lora) ? st.defaults.lora : '';
+  loraChanged(true);   // takes the LoRA's own recommended size and refreshes the steps / CFG sliders
+  // manual choices that live outside `saved` must also go back to their defaults
+  sg.level = 'auto'; document.querySelectorAll('#levelSeg button').forEach(x => x.setAttribute('aria-pressed', x.dataset.l === 'auto'));
+  $('unnamedOk').checked = false; $('cutBg').value = 'transparent';
+  if (typeof clearPreview === 'function' && mk.img) clearPreview();
+  renderCount(); renderGoLabel(); renderRatios(); renderSize(); renderGrow(); renderShape(); renderSavedInfo(); showErr('');
+}
+const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
+
+function dims(tier = st.tier) {   // multiples of 32, area ≈ tier²
+  const [, w, h] = RATIOS.find(r => r[0] === st.ratio);
+  const scale = Math.sqrt(tier * tier / (w * h));
+  const r32 = v => Math.max(128, Math.round(v * scale / 32) * 32);   // 128: a wide ratio at the 256 tier must keep its shape
+  return [r32(w), r32(h)];
+}
+const preset = () => PRESETS.find(p => p.id === st.preset) || PRESETS[0];
+function maskActive() { return st.mode === 'edit' && st.refs.length > 0 && st.maskMode !== 'none'; }
+function sameSize() { return st.mode === 'edit' && (st.ratio === 'orig' || maskActive()); }   // the automatic outfit mask is built at the picture's own size: a leftover wide ratio (outpaint) must not resize the job
+
+// ---------------- modes, images, presets ----------------
+function renderModes() {
+  const m = MODES[st.mode];
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.mode === st.mode));
+  const needImgs = m.maxImgs > 0;
+  $('imgStep').hidden = !needImgs;
+  $('editTools').hidden = st.mode !== 'edit';
+  if (needImgs) $('imgTitle').textContent = m.imgTitle;
+  const base = needImgs ? 3 : 2;
+  $('pnum').textContent = base; $('tnum').textContent = base + 1; $('snum').textContent = base + 2;
+  $('ptitle').textContent = m.title; $('phint').textContent = m.hint;
+  $('strWrap').hidden = st.mode !== 'edit';
+  if (st.mode === 'edit' && st.ratio !== 'orig' && !st._editTouched) st.ratio = 'orig';
+  if (st.mode !== 'edit' && st.ratio === 'orig') st.ratio = '1:1';
+  while (st.refs.length > m.maxImgs) st.refs.pop();
+  renderGoLabel(); renderPresets(); renderRefs(); renderRatios(); renderSize(); renderTpls();
+}
+function presetHintText() {
+  const pr = preset(), whole = st.mode === 'edit' && st.refs.length && !maskActive() && (pr.id === 'remove' || pr.buildWhole);
+  return pr.hint + (whole ? ' · ตอนนี้เลือก "ทั้งภาพ": จะแก้ทั้งภาพตามคำสั่ง (ไม่แม่นเท่าการระบายหรือระบุบริเวณ)' : '');
+}
+function renderPresets() {
+  if (!$('preset').options.length) $('preset').replaceChildren(...PRESETS.map(p => new Option(p.label, p.id)));
+  $('preset').value = st.preset;
+  $('presetHint').textContent = presetHintText();
+  $('prompt').placeholder = st.mode === 'edit' ? preset().ph : MODES[st.mode].ph;
+}
+function presetChanged() {
+  st.preset = $('preset').value;
+  const p = preset();
+  if (p.mask && st.maskMode === 'none') st.maskMode = p.mask;
+  if (p.ratio) { st.maskMode = 'none'; if (st.ratio === 'orig') st.ratio = '16:9'; st._editTouched = true; }
+  renderPresets(); renderMaskBox(); renderRatios(); renderSize(); renderGrow(); renderShape(); renderGoLabel();
+}
+function renderRefs() {
+  const max = MODES[st.mode].maxImgs;
+  $('refs').replaceChildren(...st.refs.map((r, i) => {
+    const box = document.createElement('div'); box.className = 'ref';
+    const img = document.createElement('img'); img.src = r.thumb; img.alt = '';
+    const cap = document.createElement('span'); cap.textContent = max === 1 ? 'ต้นฉบับ' : 'ภาพที่ ' + (i + 1);
+    const x = document.createElement('button'); x.textContent = '×'; x.title = 'เอาออก';
+    x.onclick = e => { e.stopPropagation(); st.refs.splice(i, 1); renderRefs(); };
+    box.append(img, cap, x); return box;
+  }));
+  $('drop').classList.toggle('has', st.refs.length > 0);
+  $('dropTxt').textContent = !max ? '' : st.refs.length >= max ? (max === 1 ? 'วางภาพใหม่เพื่อเปลี่ยนต้นฉบับ' : `ครบ ${max} รูปแล้ว`) : 'ลากภาพมาวางที่นี่';
+  renderMaskBox();
+}
+function addRef(ref) {
+  const max = MODES[st.mode].maxImgs;
+  if (!max) return;
+  if (max === 1) st.refs = []; else if (st.refs.length >= max) return;
+  st.refs.push(ref); renderRefs();
+}
+function addFiles(files) {
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) {   // e.g. HEIC from a desktop Safari / AirDrop: the server cannot read it
+      showErr(`ไฟล์ชนิด ${f.type.replace('image/', '').toUpperCase()} ยังไม่รองรับ แปลงเป็น JPEG หรือ PNG ก่อน (บน iPhone เลือกจากแอปรูปภาพ ระบบจะแปลงให้เอง)`); continue;
+    }
+    const reader = new FileReader();
+    reader.onload = () => addRef({src: reader.result, thumb: reader.result});
+    reader.readAsDataURL(f);
+    if (MODES[st.mode].maxImgs === 1) break;
+  }
+}
+function renderTpls() {
+  $('tpls').replaceChildren(...TEMPLATES.map(t => {
+    const b = document.createElement('button'); b.className = 'tpl'; b.setAttribute('aria-pressed', st.tpl === t.id);
+    const sw = document.createElement('i');   // the real sample picture, the old colour wash behind it (shown while it loads or if the file is missing)
+    sw.style.background = `url(/template_previews/${t.id}.jpg) center/cover no-repeat, linear-gradient(120deg,${t.c[0]},${t.c[1]})`;
+    const s = document.createElement('span'); s.textContent = t.name;
+    b.append(sw, s); b.onclick = () => { st.tpl = st.tpl === t.id ? null : t.id; renderTpls(); }; return b;
+  }));
+  const t = TEMPLATES.find(x => x.id === st.tpl);
+  $('thint').textContent = !t ? 'ไม่เลือก = ใช้ตาม prompt ที่พิมพ์เท่านั้น'
+    : st.mode === 'generate' ? 'ถ้าไม่พิมพ์อะไร จะสร้างตัวอย่าง: ' + t.subject
+    : 'จะสั่งให้ปรับภาพให้เป็นโทนนี้เพิ่มจากคำสั่งที่พิมพ์';
+}
+function renderRatios() {
+  const list = st.mode === 'edit' ? [['orig', 0, 0], ...RATIOS] : RATIOS;
+  $('ratios').replaceChildren(...list.map(([id, w, h]) => {
+    const b = document.createElement('button'); b.className = 'ratio'; b.setAttribute('aria-pressed', st.ratio === id);
+    const u = document.createElement('u'); const k = 20;
+    if (id === 'orig') { u.style.width = '22px'; u.style.height = '22px'; u.style.borderStyle = 'dashed'; }
+    else { const s = w >= h ? [k * 1.4, k * 1.4 * h / w] : [k * 1.4 * w / h, k * 1.4]; u.style.width = s[0] + 'px'; u.style.height = s[1] + 'px'; }
+    const s = document.createElement('span'); s.textContent = id === 'orig' ? 'ตามต้นฉบับ' : id;
+    b.append(u, s);
+    b.onclick = () => { st.ratio = id; if (st.mode === 'edit') st._editTouched = true; renderRatios(); renderSize(); if (st.mode !== 'edit' && id !== 'orig') keep('ratio', id); };
+    return b;
+  }));
+}
+function renderSize() {
+  $('tiers').replaceChildren(...TIERS.map(([sub, px]) => {
+    const b = document.createElement('button'); b.setAttribute('aria-pressed', st.tier === px);
+    const label = sameSize() ? `~${px} px` : dims(px).join('×');   // the picture's real size at the chosen shape (an edit that keeps its size: the side)
+    b.append(label, Object.assign(document.createElement('small'), {textContent: sub}));
+    b.onclick = () => { st.tier = px; renderSize(); keep('tier', px); }; return b;
+  }));
+  if (maskActive()) { $('sizeMeta').textContent = `แก้เฉพาะบริเวณ: ใช้ขนาดตามภาพต้นฉบับ (พิกเซลนอกบริเวณที่เลือกคงเดิมทุกจุด) · ประมาณ ${fmtSecs(estimate(1024 * 1024, 'edit'))}`; return; }
+  if (sameSize()) { $('sizeMeta').textContent = `ผลลัพธ์ขนาดเท่าภาพต้นฉบับ (ภาพที่ใหญ่กว่า 1024×1024 จะถูกย่อเหลือ ~1024 แล้วได้ผลลัพธ์ขนาดนั้น) · ประมาณ ${fmtSecs(estimate(1024 * 1024, 'edit'))}`; return; }
+  const [w, h] = dims();
+  $('sizeMeta').textContent = `${w} × ${h} พิกเซล · ประมาณ ${fmtSecs(estimate(w * h, st.mode !== 'generate' ? 'edit' : 'generate'))}`;
+}
+function defaultSteps() { const l = st.loras[$('lora').value]; return (l && l.preset && l.preset.steps) || st.defaults.steps; }
+function renderSteps() {
+  if (!st.stepsTouched) $('stepsRange').value = defaultSteps();
+  $('stepsVal').textContent = $('stepsRange').value;
+  const l = st.loras[$('lora').value], d = defaultSteps();
+  $('stepsHint').textContent = `ค่าเริ่มต้น ${d}${l && l.preset ? ' (ตามคู่มือ LoRA)' : ' (จากผลทดสอบ)'}${st.stepsTouched ? ' · ตอนนี้ใช้ค่าที่คุณตั้งเอง ' + $('stepsRange').value : ''} · มากขึ้นอาจละเอียดขึ้นเล็กน้อยแต่ช้าลง`;
+  renderSize();
+}
+function defaultGuidance() { const l = st.loras[$('lora').value]; return (l && l.preset && l.preset.guidance) || st.defaults.guidance; }
+function renderGuid() {
+  if (!st.guidTouched) $('guidRange').value = defaultGuidance();
+  const g = +$('guidRange').value;
+  $('guidVal').textContent = g <= 1 ? 'ปิด' : g;
+  $('guidHint').textContent = `ค่าเริ่มต้น ${defaultGuidance() <= 1 ? 'ปิด' : defaultGuidance()}${st.guidTouched ? ' · ตอนนี้ใช้ค่าที่คุณตั้งเอง ' + (g <= 1 ? 'ปิด' : g) : ''} · CFG สูงทำตามคำสั่งแรงขึ้น แต่ใช้เวลาเป็นสองเท่า (ในการทดสอบภาพสยองขวัญภาพเดียว CFG 4 ทำให้ "แขนขาด" ออกมาชัดกว่าปิด CFG)`;
+  renderSize();
+}
+const isCut = () => st.mode === 'edit' && preset().cut;
+function renderGoLabel() { $('go').textContent = isCut() ? 'ตัดพื้นหลัง' : MODES[st.mode].go + (st.count > 1 ? ' ×' + st.count : ''); }
+function renderCount() {
+  $('countSeg').replaceChildren(...COUNTS.map(n => {
+    const b = document.createElement('button'); b.setAttribute('aria-pressed', st.count === n); b.textContent = n + ' ภาพ';
+    b.onclick = () => { st.count = n; keep('count', n); renderCount(); renderGoLabel(); }; return b;
+  }));
+}
+
+// ---------------- inpainting mask: white = repaint, black = keep ----------------
+// A history of operations lets undo/redo replay the mask from scratch.
+const mk = {img: null, mask: null, red: null, src: null, drawing: false, cur: null, erase: false, tool: 'draw', ops: [], redo: []};
+// ---- click-to-select: the server (SAM 2.1 Tiny) answers "which region is under this point" ----
+const sg = {level: 'auto', last: null, token: null, src: null, want: null, busy: false, timer: null, preview: null, prevCanvas: null};
+const pickHints = {
+  pick: 'เลื่อนเมาส์บนวัตถุ ส่วนที่โมเดลมองว่าเป็นชิ้นเดียวกันจะขึ้นสีเขียว คลิกเพื่อเลือกค้างไว้ · คลิกซ้ำที่วัตถุเดิม (ขึ้นสีฟ้า) เพื่อเอาออก · คลิกวัตถุอื่นเพื่อเลือกเพิ่มได้หลายชิ้น · ถ้าขอบเกินใช้ ยางลบ ถ้าขาดใช้ แปรง (มือถือ: แตะ) · ภาพแรกต้องเตรียมภาพ 10–30 วินาที · เลือกผิดกด ย้อนกลับ ได้',
+  unpick: 'คลิกที่ส่วนที่ไม่ต้องการ เพื่อตัดส่วนนั้นออกจากพื้นที่ที่เลือกไว้',
+  plus: 'วัตถุที่เพิ่งเลือกยังไม่ครบ (เช่น นาฬิกาได้แค่หน้าปัด) คลิกบนส่วนที่ขาด โมเดลจะรวมทุกจุดเป็นวัตถุเดียวกัน · คีย์ลัด Shift+คลิก',
+  minus: 'วัตถุที่เพิ่งเลือกล้นไปติดส่วนอื่น (เช่น ติดผิวหนัง) คลิกบนส่วนที่ไม่เอา · คีย์ลัด Alt+คลิก'
+};
+const pickTool = () => ['pick', 'unpick', 'plus', 'minus'].includes(mk.tool);
+function setPickStatus(text) { $('pickHint').hidden = !text; $('pickHint').textContent = text || ''; }
+async function segPost(url, body) {
+  const r = await post(url, body);
+  if (r.error) throw Object.assign(new Error(r.error), {token: r.error === 'token'});
+  return r;
+}
+async function segToken() {
+  if (sg.token && sg.src === mk.src) return sg.token;
+  setPickStatus('กำลังเตรียมภาพให้โมเดล… (ครั้งแรกอาจนาน 10–30 วินาที)');
+  const r = await segPost('/api/segment/start', {ref: mk.src});
+  sg.token = r.token; sg.src = mk.src;
+  setPickStatus(pickHints[mk.tool]);
+  return sg.token;
+}
+function maskFromUrl(url) {   // PNG from the server -> 0/255 per pixel at the mask canvas size
+  return new Promise((ok, fail) => {
+    const im = new Image();
+    im.onload = () => {
+      const w = mk.mask.width, h = mk.mask.height, c = Object.assign(document.createElement('canvas'), {width: w, height: h}), g = c.getContext('2d');
+      g.drawImage(im, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h);
+      for (let i = 0; i < out.length; i++) out[i] = d[i * 4] > 127 ? 255 : 0;
+      ok(out);
+    };
+    im.onerror = () => fail(new Error('อ่านมาสก์จากเซิร์ฟเวอร์ไม่ได้'));
+    im.src = url;
+  });
+}
+const segMask = (fx, fy) => segMaskPts([[fx, fy, 1]]);
+async function segMaskPts(points) {   // [x, y, 1|0] as fractions of the image; 1 = part of the object, 0 = not
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await segPost('/api/segment', {token: await segToken(), points, ...(sg.level === 'auto' ? {} : {level: +sg.level})});
+      return await maskFromUrl(r.mask);
+    } catch (err) {
+      if (err.token && attempt === 0) { sg.token = null; continue; }   // server restarted: prepare the image again
+      throw err;
+    }
+  }
+}
+function selectedAt(at) {   // is this point (fractions of the picture) already inside the selection? -> {px, py} or null
+  const px = Math.min(mk.mask.width - 1, Math.max(0, Math.round(at[0] * mk.mask.width))), py = Math.min(mk.mask.height - 1, Math.max(0, Math.round(at[1] * mk.mask.height)));
+  return mk.mask.getContext('2d').getImageData(px, py, 1, 1).data[0] > 127 ? {px, py} : null;
+}
+function addStepAt(hit) {   // the newest "select an object" step whose region contains the point: that is the object the user clicked again
+  for (let i = mk.ops.length - 1; i >= 0; i--) { const o = mk.ops[i]; if (o.t === 'region' && o.mode === 'add' && o.data[hit.py * mk.mask.width + hit.px]) return o; }
+  return null;
+}
+function showPreview(mask, cutOverride) {
+  const w = mk.mask.width, h = mk.mask.height, c = sg.prevCanvas = Object.assign(document.createElement('canvas'), {width: w, height: h});
+  const out = new ImageData(w, h), cut = cutOverride !== undefined ? cutOverride : mk.tool === 'unpick';
+  sg.previewCut = cut;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { const k = i * 4; out.data[k] = cut ? 40 : 30; out.data[k + 1] = cut ? 120 : 200; out.data[k + 2] = cut ? 255 : 110; out.data[k + 3] = 255; }
+  c.getContext('2d').putImageData(out, 0, 0);
+}
+function syncToolButtons() {   // one highlighted tool across both rows; the refine row only exists while a pick tool is active
+  document.querySelectorAll('#toolSeg button, #refineSeg button').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === mk.tool));
+  $('refineSeg').hidden = !pickTool();
+  $('levelRow').hidden = !pickTool();
+}
+function clearPreview() { sg.preview = null; sg.want = null; clearTimeout(sg.timer); if (mk.img) redrawMask(); }
+async function runPreview() {   // newest pointer position wins; one request in flight at a time
+  if (sg.busy) return;
+  sg.busy = true;
+  try {
+    while (sg.want) {
+      const at = sg.want; sg.want = null;
+      const picture = mk.src, hit = mk.tool === 'pick' ? selectedAt(at) : null;
+      const step = hit && addStepAt(hit), mask = step ? step.data : await segMask(at[0], at[1]);   // a selected object is removed with the very region that added it
+      if (sg.want || !pickTool() || mk.src !== picture) continue;
+      const cut = mk.tool === 'unpick' || !!hit;
+      sg.preview = {at, mask, cut}; showPreview(mask, cut); redrawMask();
+    }
+  } catch (err) { setPickStatus(err.message); }
+  finally { sg.busy = false; }
+}
+function previewAt(e) {
+  if (e.pointerType === 'touch' || !mk.mask || !(mk.tool === 'pick' || mk.tool === 'unpick')) return;
+  // while a job renders (it needs most of the GPU memory) the live highlight is off; clicking still works
+  if (st.timer || (st.state && st.state.busy)) { if (sg.preview) clearPreview(); setPickStatus('มีงานกำลังรันอยู่ จึงปิดไฮไลต์ตามเมาส์ชั่วคราว (คลิกเพื่อเลือกยังใช้ได้)'); return; }
+  const [x, y] = maskPoint(e); sg.want = [x / mk.mask.width, y / mk.mask.height];
+  clearTimeout(sg.timer); sg.timer = setTimeout(runPreview, 90);
+}
+async function commitPick(e) {
+  const [x, y] = maskPoint(e), at = [x / mk.mask.width, y / mk.mask.height], tool = mk.tool, picture = mk.src;   // the answer belongs to THIS picture
+  const label = tool === 'minus' || (e.altKey && tool !== 'unpick') ? 0 : 1;
+  const refine = tool === 'plus' || tool === 'minus' || ((e.shiftKey || e.altKey) && tool === 'pick');
+  try {
+    // refine: add a point to the object picked last (only while it is still the newest step) and ask for ONE mask from all its points
+    const last = sg.last && mk.ops[mk.ops.length - 1] === sg.last.op ? sg.last : null;
+    if (refine && last) {
+      setPickStatus('กำลังหาขอบเขตใหม่จากทุกจุด…');
+      const points = last.points.concat([[at[0], at[1], label]]);
+      const refined = await segMaskPts(points);
+      if (mk.src !== picture) return;   // the user switched pictures while the server was working
+      last.op.data = refined; last.points = points; replay();
+      setPickStatus(pickHints[tool === 'minus' ? 'minus' : 'plus']); return;
+    }
+    if (tool === 'plus' || tool === 'minus') { setPickStatus('ยังไม่มีวัตถุล่าสุดให้เสริม — เลือกวัตถุด้วย "คลิกเลือก" ก่อน'); return; }
+    const hit = tool === 'pick' ? selectedAt(at) : null;
+    if (hit) {   // second click on a selected object: take it out again (one undoable step)
+      setPickStatus('กำลังเอาออก…');
+      const step = addStepAt(hit), data = step ? step.data : (sg.preview && sg.preview.cut && Math.hypot(sg.preview.at[0] - at[0], sg.preview.at[1] - at[1]) < 0.01 ? sg.preview.mask : await segMask(at[0], at[1]));
+      if (mk.src !== picture) return;
+      maskOp({t: 'region', mode: 'sub', data}); sg.last = null; clearPreview();
+      setPickStatus('เอาออกแล้ว คลิกที่เดิมอีกครั้งเพื่อเลือกกลับ · ' + pickHints.pick); return;
+    }
+    const near = sg.preview && Math.hypot(sg.preview.at[0] - at[0], sg.preview.at[1] - at[1]) < 0.01;
+    setPickStatus('กำลังหาขอบเขต…');
+    const mask = near ? sg.preview.mask : await segMask(at[0], at[1]);
+    if (mk.src !== picture) return;
+    if (mk.tool === tool) {
+      const op = {t: 'region', mode: tool === 'unpick' ? 'sub' : 'add', data: mask};
+      maskOp(op); sg.last = tool === 'pick' ? {op, points: [[at[0], at[1], 1]]} : null; if (tool === 'pick') clearPreview();
+    }
+    setPickStatus(pickHints[tool]);
+  } catch (err) { setPickStatus(err.message); }
+}
+function renderMaskBox() {
+  const on = st.mode === 'edit' && st.refs.length > 0;
+  $('maskPick').hidden = !on;
+  document.querySelectorAll('#maskSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.maskMode));
+  $('textMask').hidden = !(on && st.maskMode === 'text');
+  $('paintBox').hidden = !(on && st.maskMode === 'paint');
+  $('presetHint').textContent = presetHintText();
+  if (on && st.maskMode === 'paint') loadMaskImage();
+  $('cutOpts').hidden = !(on && preset().cut);
+  $('unnamedRow').style.display = on && preset().regionCounts ? 'flex' : 'none';
+  renderGrow(); renderShape(); renderSize();
+}
+function loadMaskImage() {
+  const src = st.refs[0].src;
+  if (mk.src === src && mk.img) return redrawMask();
+  const img = new Image();
+  img.onload = () => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    Object.assign(mk, {img, src, ops: [], redo: [], cur: null});
+    mk.mask = Object.assign(document.createElement('canvas'), {width: w, height: h});
+    mk.red = Object.assign(document.createElement('canvas'), {width: w, height: h});
+    Object.assign($('maskCanvas'), {width: w, height: h}); replay(); renderGrow();
+  };
+  img.onerror = () => showErr('โหลดภาพเข้ากล่องวาดไม่สำเร็จ ลองแนบภาพใหม่');
+  img.src = /^(data:|blob:|https?:|\/)/.test(src) ? src : '/outputs/' + src;   // a gallery image is only a file name
+}
+function redrawMask() {
+  const x = $('maskCanvas').getContext('2d');
+  x.globalAlpha = 1; x.drawImage(mk.img, 0, 0);
+  if (mk.eff) { x.globalAlpha = .35; x.drawImage(mk.eff, 0, 0); }
+  x.globalAlpha = .5; x.drawImage(mk.red, 0, 0);
+  if (sg.prevCanvas && sg.preview) { x.globalAlpha = .55; x.drawImage(sg.prevCanvas, 0, 0); }
+  x.globalAlpha = 1;
+  if (mk.hover && (mk.tool === 'draw' || mk.tool === 'erase')) {   // ring = brush size, white inside black so it shows on any picture
+    const r = brushPx() / 2;
+    x.lineWidth = Math.max(1, mk.mask.width / 500);
+    for (const [colour, extra] of [['#000', x.lineWidth], ['#fff', 0]]) { x.strokeStyle = colour; x.beginPath(); x.arc(mk.hover[0], mk.hover[1], r + extra, 0, 7); x.stroke(); }
+  }
+}
+function brushPx() { return +$('brush').value / 300 * Math.max(mk.mask.width, mk.mask.height); }
+function maskPoint(e) { const c = $('maskCanvas'), r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+function drawStroke(g, color, size, from, to) {
+  g.strokeStyle = color; g.lineCap = g.lineJoin = 'round'; g.lineWidth = size;
+  g.beginPath(); g.moveTo(from[0], from[1]); g.lineTo(to[0] + (from === to ? .01 : 0), to[1]); g.stroke();
+}
+function liveStroke(a, b) {   // incremental drawing while the pointer moves
+  const m = mk.mask.getContext('2d'), r = mk.red.getContext('2d');
+  drawStroke(m, mk.erase ? '#000' : '#fff', mk.cur.size, a, b);
+  r.globalCompositeOperation = mk.erase ? 'destination-out' : 'source-over';
+  drawStroke(r, 'rgb(255,40,40)', mk.cur.size, a, b); r.globalCompositeOperation = 'source-over';
+  redrawMask();
+}
+function syncRed() {   // rebuild the red overlay from the black/white mask
+  const w = mk.mask.width, h = mk.mask.height, src = mk.mask.getContext('2d').getImageData(0, 0, w, h), out = new ImageData(w, h);
+  for (let i = 0; i < src.data.length; i += 4) if (src.data[i] > 127) { out.data[i] = 255; out.data[i + 1] = 40; out.data[i + 2] = 40; out.data[i + 3] = 255; }
+  mk.red.getContext('2d').putImageData(out, 0, 0); redrawMask(); scheduleEffective();
+}
+function replay() {
+  const w = mk.mask.width, h = mk.mask.height, m = mk.mask.getContext('2d');
+  m.fillStyle = '#000'; m.fillRect(0, 0, w, h);
+  for (const op of mk.ops) {
+    if (op.t === 'clear') { m.fillStyle = '#000'; m.fillRect(0, 0, w, h); }
+    else if (op.t === 'invert') {
+      const d = m.getImageData(0, 0, w, h);
+      for (let i = 0; i < d.data.length; i += 4) d.data[i] = d.data[i + 1] = d.data[i + 2] = 255 - d.data[i];
+      m.putImageData(d, 0, 0);
+    } else if (op.t === 'import') m.putImageData(op.data, 0, 0);
+    else if (op.t === 'region') {   // a region picked by a click: add it to the mask or cut it out of it
+      const d = m.getImageData(0, 0, w, h), v = op.mode === 'add' ? 255 : 0;
+      for (let i = 0, j = 0; i < d.data.length; i += 4, j++) if (op.data[j]) d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+      m.putImageData(d, 0, 0);
+    }
+    else for (let i = 0; i < op.pts.length; i++) drawStroke(m, op.erase ? '#000' : '#fff', op.size, op.pts[Math.max(0, i - 1)], op.pts[i]);
+  }
+  syncRed();
+}
+function pushOp(op) { mk.ops.push(op); mk.redo = []; }
+function maskOp(op) { if (!mk.mask) return; pushOp(op); replay(); }
+function undo() { if (mk.ops.length) { mk.redo.push(mk.ops.pop()); replay(); } }
+function redo() { if (mk.redo.length) { mk.ops.push(mk.redo.pop()); replay(); } }
+function importMask(file) {
+  if (!file || !mk.mask) return;
+  const img = new Image();
+  img.onload = () => {
+    const w = mk.mask.width, h = mk.mask.height, c = Object.assign(document.createElement('canvas'), {width: w, height: h}), g = c.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h);
+    for (let i = 0; i < d.data.length; i += 4) { const v = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3 > 127 ? 255 : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+    maskOp({t: 'import', data: d}); URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+}
+function maskDataUrl() {   // null when nothing is painted
+  const d = mk.mask.getContext('2d').getImageData(0, 0, mk.mask.width, mk.mask.height).data;
+  for (let i = 0; i < d.length; i += 4) if (d[i] > 127) return mk.mask.toDataURL('image/png');
+  return null;
+}
+
+// ---------------- generate / progress ----------------
+function missingText() {   // the typed words a preset cannot work without (a named object also counts for "remove")
+  const pr = preset();
+  if (st.mode !== 'edit' || !pr.req) return '';
+  const p = $('prompt').value.trim(), a = st.maskMode === 'text' ? $('autoMask').value.trim() : '';
+  if (p || (pr.autoCounts && a)) return '';
+  // removal without a name worked 7 of 12 times in the validation, with a short noun 10 of 10: the name is required unless the user opts out
+  return pr.regionCounts && maskActive() && $('unnamedOk').checked ? '' : pr.req;
+}
+function finalPrompt() {
+  const t = TEMPLATES.find(x => x.id === st.tpl), p = $('prompt').value.trim();
+  if (st.mode === 'generate') return (p || t) ? [p || t.subject, t && t.tone].filter(Boolean).join(', ') : '';
+  let base = p;
+  if (st.mode === 'edit' && preset().id !== 'free') {
+    const auto = st.maskMode === 'text' ? $('autoMask').value.trim() : '';
+    base = !maskActive() && preset().buildWhole ? preset().buildWhole(p) : preset().build(p, auto);
+  }
+  if (!base && !t) return '';
+  return [base, t && 'Apply this look to the image: ' + t.tone].filter(Boolean).join('. ');
+}
+function showErr(text) { $('err').hidden = !text; $('err').textContent = text || ''; }
+
+async function goCutout() {   // no model job: the server cuts the picture along the mask in a moment
+  const m = mk.mask && st.maskMode === 'paint' && maskDataUrl();
+  if (!m) return showErr('ยังไม่ได้เลือกวัตถุที่จะเก็บไว้ ใช้ "คลิกเลือก" หรือแปรงก่อน');
+  $('go').disabled = true; $('status').textContent = 'กำลังตัดพื้นหลัง…';
+  try {
+    const r = await post('/api/cutout', {ref: st.refs[0].src, mask: m, background: $('cutBg').value});
+    if (r.error) return showErr(r.error);
+    show(r.name); $('status').textContent = 'ตัดพื้นหลังเสร็จ'; refresh();
+  } catch (err) { showErr('ตัดพื้นหลังไม่สำเร็จ: ' + err.message); }
+  finally { $('go').disabled = false; }
+}
+async function go() {
+  showErr('');
+  const need = MODES[st.mode].maxImgs;
+  if (need && !st.refs.length) return showErr('แนบภาพก่อน');
+  if (isCut()) return goCutout();
+  const miss = missingText();
+  if (miss) return showErr(miss);
+  const prompt = finalPrompt();
+  if (!prompt) return showErr(st.mode === 'generate' ? 'พิมพ์คำอธิบายภาพ หรือเลือกโทนภาพ' : 'พิมพ์คำสั่งที่ต้องการแก้');
+  const body = {mode: st.mode, prompt, negative: $('neg').value, steps: $('stepsRange').value, guidance: $('guidRange').value,
+    seed: $('seed').value, refs: st.refs.map(r => r.src), lora: $('lora').value, lora_scale: $('lscale').value, count: st.count,
+    step_cache: $('stepCache').checked ? 0.25 : 0};
+  if (maskActive()) {
+    if (st.maskMode === 'paint') {
+      const m = mk.mask && maskDataUrl();
+      if (!m) return showErr('ยังไม่ได้ระบายบริเวณที่จะแก้ (ระบายก่อน หรือเลือก "ทั้งภาพ")');
+      body.mask = m;
+      body.mask_grow = growPx(); body.mask_shape = curShape();
+    } else {
+      const t = $('autoMask').value.trim();
+      if (!t) return showErr('พิมพ์ชื่อวัตถุที่จะแก้');
+      body.auto_mask = t;
+    }
+  }
+  if (!sameSize()) [body.width, body.height] = dims();
+  if (st.mode === 'edit') body.strength = $('strength').value;
+  const r = await post('/api/generate', body);
+  if (r.error) return showErr(r.error);
+  startTracking(r.ids);
+}
+function startTracking(ids) {
+  st.jobs = ids; st.batch = []; st.batchShown = false; st.t0 = Date.now();
+  $('go').disabled = true; $('cancel').hidden = false; $('barwrap').hidden = false;
+  $('bar').style.width = '0'; $('jobRows').hidden = true;   // the picture on show stays until a new result replaces it
+  clearInterval(st.timer); st.timer = setInterval(poll, 1500); poll();
+}
+const finished = j => ['done', 'error', 'cancelled'].includes(j.status);
+st.pollFails = 0;
+function stopTracking(message) {
+  clearInterval(st.timer); st.timer = null; $('cancel').hidden = true; $('barwrap').hidden = true;
+  if (!st.shown) $('empty').hidden = false;
+  showErr(message); refresh();
+}
+async function poll() {
+  let js;
+  try { js = await Promise.all(st.jobs.map(id => fetch('/api/job/' + id).then(r => r.json()))); st.pollFails = 0; }
+  catch {   // server down or restarting: three misses in a row end the wait instead of showing "working" for ever
+    if (++st.pollFails >= 3) stopTracking('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ งานที่สั่งไว้อาจยังรันอยู่ ดูในแผง "งาน" เมื่อเซิร์ฟเวอร์กลับมา');
+    return;
+  }
+  // the server answers {} for a job it does not know (restarted: jobs live in memory): that is a lost job, not a running one
+  js = js.map(j => j && j.status ? j : {status: 'error', error: 'ไม่พบงานนี้ในเซิร์ฟเวอร์ (เซิร์ฟเวอร์รีสตาร์ตแล้ว งานเก่าจะหาย) ลองสั่งใหม่', progress: 0});
+  const n = js.length, sec = Math.round((Date.now() - st.t0) / 1000), cur = js.findIndex(j => !finished(j));
+  $('bar').style.width = Math.round(js.reduce((a, j) => a + (finished(j) ? 1 : (j.progress || 0)), 0) / n * 100) + '%';
+  if (cur >= 0) {
+    const j = js[cur], pct = Math.round((j.progress || 0) * 100);
+    $('status').textContent = (n > 1 ? `ภาพที่ ${cur + 1}/${n} · ` : '') + (j.status === 'queued' ? 'รอคิว…' : `กำลังทำงาน ${pct}%`)
+      + ` · ผ่านไป ${sec} วินาที` + (j.status === 'running' && pct < 2 ? ' (กำลังโหลดโมเดล)' : '');
+  }
+  st.batch = js; renderBatch(); renderJobRows(js);
+  const first = js.find(j => j.status === 'done');
+  if (first && !st.batchShown) { st.batchShown = true; show(first.result); }
+  if (cur >= 0) return;
+  clearInterval(st.timer); st.timer = null; $('cancel').hidden = true; $('barwrap').hidden = true;
+  const ok = js.filter(j => j.status === 'done'), bad = js.find(j => j.status === 'error');
+  $('status').textContent = ok.length ? `เสร็จ ${ok.length}/${n} ภาพ · ใช้เวลา ${sec} วินาที` : '';
+  if (!ok.length && !st.shown) $('empty').hidden = false;
+  if (bad) showErr(bad.error); else if (!ok.length) showErr('ยกเลิกแล้ว');
+  refresh();
+}
+const doneNames = () => st.batch.filter(j => j.status === 'done').map(j => j.result);
+function renderBatch() {   // only finished pictures to choose from; how each order is doing is in the status card (renderJobRows)
+  const done = st.batch.filter(j => j.status === 'done');
+  $('batch').hidden = done.length < 2;
+  $('batch').replaceChildren(...done.map(j => {
+    const b = document.createElement('button'); b.className = 'b' + (j.result === st.shown ? ' on' : '');
+    const im = document.createElement('img'); im.src = '/outputs/' + j.result; im.alt = ''; b.append(im); b.onclick = () => show(j.result);
+    return b;
+  }));
+  if (!$('viewer').hidden) viewNav();
+}
+const JOB_LABEL = j => j.status === 'done' ? 'เสร็จ' : j.status === 'error' ? 'ผิดพลาด' : j.status === 'cancelled' ? 'ยกเลิก' : j.status === 'queued' ? 'รอคิว' : Math.round((j.progress || 0) * 100) + '%';
+function renderJobRows(js) {
+  $('jobRows').hidden = js.length < 2;
+  $('jobRows').replaceChildren(...js.map((j, i) => Object.assign(document.createElement('span'), {className: j.status, textContent: `ภาพ ${i + 1}: ${JOB_LABEL(j)}`})));
+}
+function show(name) {
+  st.shown = name; renderBatch(); $('empty').hidden = true; $('out').hidden = false; $('out').src = '/outputs/' + name;
+  $('outActions').hidden = false; $('dl').href = '/outputs/' + name; $('dl').download = name;
+}
+// ---------------- zoom viewer for the large preview ----------------
+const view = {scale: 1, fit: 1, x: 0, y: 0, nw: 1, nh: 1, pts: new Map()};
+const vbox = () => $('vstage').getBoundingClientRect();
+function viewApply() {   // a picture smaller than the window is centred, a larger one cannot be dragged out of it
+  const b = vbox(), w = view.nw * view.scale, h = view.nh * view.scale;
+  view.x = w <= b.width ? (b.width - w) / 2 : Math.min(0, Math.max(b.width - w, view.x));
+  view.y = h <= b.height ? (b.height - h) / 2 : Math.min(0, Math.max(b.height - h, view.y));
+  $('vimg').style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+  $('vpct').textContent = Math.round(view.scale * 100) + '%';
+}
+function viewZoomAt(scale, cx, cy) {   // (cx, cy) is a point of the stage that stays where it is
+  const s = Math.min(Math.max(scale, view.fit * 0.5), Math.max(8, view.fit * 4));
+  view.x = cx - (cx - view.x) * s / view.scale; view.y = cy - (cy - view.y) * s / view.scale; view.scale = s; viewApply();
+}
+function viewFit() { const b = vbox(); view.fit = Math.min(1, b.width / view.nw, b.height / view.nh); view.scale = view.fit; viewApply(); }   // never enlarged past 100 %: that only blurs
+function viewCentreZoom(scale) { const b = vbox(); viewZoomAt(scale, b.width / 2, b.height / 2); }
+function viewLoad(name) {
+  const im = $('vimg'); $('vname').textContent = name;
+  im.onload = () => { view.nw = im.naturalWidth; view.nh = im.naturalHeight; viewFit(); };
+  im.src = '/outputs/' + name;
+}
+function viewNav() { const many = doneNames().length > 1; $('vprev').hidden = $('vnext').hidden = !many; }
+function openViewer() { if (!st.shown) return; $('viewer').hidden = false; viewNav(); viewLoad(st.shown); }
+function closeViewer() { $('viewer').hidden = true; view.pts.clear(); }
+function viewStep(d) {   // the pictures of the current order, in order
+  const l = doneNames(), i = l.indexOf(st.shown); if (i < 0 || l.length < 2) return;
+  show(l[(i + d + l.length) % l.length]); viewLoad(st.shown);
+}
+$('out').onclick = $('zoomBtn').onclick = openViewer;
+$('vclose').onclick = closeViewer; $('vprev').onclick = () => viewStep(-1); $('vnext').onclick = () => viewStep(1);
+$('vplus').onclick = () => viewCentreZoom(view.scale * 1.5); $('vminus').onclick = () => viewCentreZoom(view.scale / 1.5);
+$('vfit').onclick = viewFit; $('v100').onclick = () => viewCentreZoom(1);
+$('vstage').addEventListener('wheel', e => {
+  e.preventDefault(); const b = vbox();
+  viewZoomAt(view.scale * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0018)), e.clientX - b.left, e.clientY - b.top);
+}, {passive: false});
+$('vstage').addEventListener('dblclick', e => {   // fit <-> a closer look at the spot
+  const b = vbox(); if (Math.abs(view.scale - view.fit) < 1e-3) viewZoomAt(view.fit < 1 ? Math.max(1, view.fit * 2) : 2, e.clientX - b.left, e.clientY - b.top); else viewFit();
+});
+$('vstage').addEventListener('pointerdown', e => { try { $('vstage').setPointerCapture(e.pointerId); } catch {} view.pts.set(e.pointerId, [e.clientX, e.clientY]); });
+$('vstage').addEventListener('pointermove', e => {
+  const prev = view.pts.get(e.pointerId); if (!prev) return;
+  view.pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (view.pts.size === 1) { view.x += e.clientX - prev[0]; view.y += e.clientY - prev[1]; viewApply(); return; }
+  const other = [...view.pts].find(([id]) => id !== e.pointerId)[1], b = vbox();   // two fingers: pinch
+  const before = Math.hypot(prev[0] - other[0], prev[1] - other[1]), after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+  if (before > 0) viewZoomAt(view.scale * after / before, (e.clientX + other[0]) / 2 - b.left, (e.clientY + other[1]) / 2 - b.top);
+});
+for (const type of ['pointerup', 'pointercancel']) $('vstage').addEventListener(type, e => view.pts.delete(e.pointerId));
+document.addEventListener('keydown', e => {
+  if ($('viewer').hidden) return;
+  const k = e.key;
+  if (k === 'Escape') closeViewer(); else if (k === '+' || k === '=') viewCentreZoom(view.scale * 1.5); else if (k === '-') viewCentreZoom(view.scale / 1.5);
+  else if (k === '0') viewFit(); else if (k === '1') viewCentreZoom(1); else if (k === 'ArrowLeft') viewStep(-1); else if (k === 'ArrowRight') viewStep(1); else return;
+  e.preventDefault();
+});
+window.addEventListener('resize', () => {   // keep the zoom the user chose; only a picture shown "fit" is fitted again
+  if ($('viewer').hidden) return;
+  if (Math.abs(view.scale - view.fit) < 1e-3) return viewFit();
+  const b = vbox(); view.fit = Math.min(1, b.width / view.nw, b.height / view.nh); viewApply();
+});
+
+async function delImage(name) {
+  if (!confirm('ลบภาพนี้ถาวร?\n' + name)) return;
+  const r = await post('/api/delete', {name});
+  if (r.error) return showErr(r.error);
+  if (st.shown === name) { st.shown = null; $('out').hidden = true; $('outActions').hidden = true; $('empty').hidden = false; }
+  st.refs = st.refs.filter(x => x.src !== name); renderRefs();
+  st.batch = st.batch.filter(j => j.result !== name); renderBatch();
+  refresh(); loadJobs();
+}
+function useAs(mode, name) {
+  st.mode = mode; st._editTouched = false; if (mode === 'edit') st.refs = [];
+  if (mode === 'reference' && st.refs.length >= 4) st.refs.shift();
+  renderModes(); addRef({src: name, thumb: '/outputs/' + name}); $('controls').scrollIntoView({behavior: 'smooth'});
+}
+
+// ---------------- task panel ----------------
+async function loadJobs() {
+  let rows; try { rows = await (await fetch('/api/jobs')).json(); } catch { return; }
+  st.tasks = rows;
+  const active = rows.filter(j => !finished(j));
+  $('fabN').textContent = active.length;
+  if (!st.timer && active.length && !st.jobs.some(id => active.find(j => j.id === id))) startTracking(active.map(j => j.id).reverse());   // pick up work after a page reload
+  if (!$('tasks').hidden) renderTasks();
+}
+function renderTasks() {
+  const rows = st.tasks;
+  if (!rows.length) { $('taskList').replaceChildren(Object.assign(document.createElement('div'), {className: 'hint', textContent: 'ยังไม่มีงาน'})); return; }
+  $('taskList').replaceChildren(...rows.map(j => {
+    const row = document.createElement('div'); row.className = 'task';
+    const th = document.createElement('div'); th.className = 'th';
+    if (j.result) { const im = document.createElement('img'); im.src = '/outputs/' + j.result; im.alt = ''; th.append(im); } else th.textContent = j.status === 'error' ? '!' : '…';
+    const mid = document.createElement('div');
+    const tp = Object.assign(document.createElement('div'), {className: 'tp', textContent: j.prompt || '', title: j.prompt || ''});
+    const label = {queued: 'รอคิว', running: Math.round((j.progress || 0) * 100) + '%', done: `เสร็จ ${j.seconds || ''} วินาที`, error: j.error || 'ผิดพลาด', cancelled: 'ยกเลิกแล้ว'}[j.status];
+    mid.append(tp, Object.assign(document.createElement('div'), {className: 'ts', textContent: label}));
+    if (!finished(j)) { const mini = document.createElement('div'); mini.className = 'mini'; const i = document.createElement('i'); i.style.width = Math.round((j.progress || 0) * 100) + '%'; mini.append(i); mid.append(mini); }
+    const act = document.createElement('div'), b = document.createElement('button'); b.className = 'btn';
+    if (j.result) { b.textContent = 'ดู'; b.onclick = () => { show(j.result); $('tasks').hidden = true; scrollTo({top: 0, behavior: 'smooth'}); }; act.append(b); }
+    else if (!finished(j)) { b.textContent = 'ยกเลิก'; b.onclick = () => post('/api/cancel/' + j.id, {}).then(loadJobs); act.append(b); }
+    row.append(th, mid, act); return row;
+  }));
+}
+
+// ---------------- picker, loras, status ----------------
+async function openPicker() {
+  if (!st.state.gallery) await refresh();
+  const g = st.state.gallery || [];
+  $('pickEmpty').hidden = g.length > 0;
+  $('pickGrid').replaceChildren(...g.map(x => {
+    const im = document.createElement('img'); im.src = '/outputs/' + x.name; im.alt = ''; im.title = x.prompt || ''; im.loading = 'lazy';
+    im.onclick = () => { addRef({src: x.name, thumb: '/outputs/' + x.name}); $('picker').hidden = true; }; return im;
+  }));
+  $('picker').hidden = false;
+}
+function fillLoras(list) {
+  const sel = $('lora'), have = [...sel.options].slice(1).map(o => o.value).join();
+  st.loras = Object.fromEntries(list.map(l => [l.id, l]));
+  $('loraWrap').hidden = !list.length;
+  if (have === list.map(l => l.id).join()) return;
+  const want = sel.value || ('lora' in saved ? saved.lora : st.defaults.lora);   // the user's own choice (even "none") beats defaults.json
+  sel.replaceChildren(new Option('ไม่ใช้ LoRA', ''), ...list.map(l => new Option(l.label, l.id)));
+  sel.value = list.some(l => l.id === want) ? want : '';
+  loraChanged(!('tier' in saved));   // no saved size: take the LoRA's recommended one
+}
+const growDefault = () => preset().grow || 0;
+const shapeDefault = () => preset().shape || 'outline';
+const curShape = () => st.shapeTouched ? st.shape : shapeDefault();
+function renderShape() {
+  document.querySelectorAll('#shapeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === curShape()));
+  $('shapeHint').textContent = (curShape() === 'box'
+    ? 'งานจะวาดใหม่ทั้งกรอบสี่เหลี่ยมรอบวัตถุ (บวกขอบที่ขยาย) ถ้ากรอบสีเหลืองครอบสิ่งที่อยากเก็บไว้ (เช่น หน้าคนข้างๆ) ให้เปลี่ยนเป็น "ตามขอบวัตถุ" · '
+    : 'งานจะวาดใหม่เฉพาะตามขอบวัตถุที่เลือก (บวกขอบที่ขยาย) · ')
+    + 'สีเหลืองบนภาพ = พื้นที่ที่จะถูกวาดใหม่จริง ' + (st.shapeTouched ? '· ตอนนี้ใช้ค่าที่คุณตั้งเอง' : `· ค่าเริ่มต้นของงานนี้: ${shapeDefault() === 'box' ? 'กรอบสี่เหลี่ยม' : 'ตามขอบ'} (จากผลทดสอบ)`);
+  scheduleEffective();
+}
+const growPx = () => mk.mask ? Math.round(+$('growRange').value / 100 * Math.max(mk.mask.width, mk.mask.height)) : 0;
+function scheduleEffective() { clearTimeout(st.effTimer); st.effTimer = setTimeout(refreshEffective, 250); }
+st.effSeq = 0;
+async function refreshEffective() {   // ask the server for exactly the region a job would repaint (same code as the job)
+  const seq = ++st.effSeq;   // only the newest request may draw: an older answer arriving late used to overwrite it
+  if (!mk.mask || st.mode !== 'edit' || st.maskMode !== 'paint') { mk.eff = null; return mk.img && redrawMask(); }
+  const m = maskDataUrl(), px = growPx(), shape = curShape();
+  if (!m || (!px && shape !== 'box')) { mk.eff = null; return redrawMask(); }
+  try {
+    const r = await post('/api/mask/preview', {mask: m, grow: px, shape});
+    if (seq !== st.effSeq) return;
+    if (r.error) { mk.eff = null; return redrawMask(); }
+    const im = new Image();
+    im.onload = () => {
+      if (seq !== st.effSeq) return;
+      const w = mk.mask.width, h = mk.mask.height, c = Object.assign(document.createElement('canvas'), {width: w, height: h}), g = c.getContext('2d');
+      g.drawImage(im, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h), out = new ImageData(w, h);
+      for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 127) { out.data[i] = 255; out.data[i + 1] = 210; out.data[i + 2] = 40; out.data[i + 3] = 255; }
+      g.putImageData(out, 0, 0); mk.eff = c; redrawMask();
+    };
+    im.src = r.mask;
+  } catch { /* the preview is a convenience; the job does not depend on it */ }
+}
+function renderGrow() {
+  if (!st.growTouched) $('growRange').value = growDefault();
+  const g = +$('growRange').value, long = mk.mask ? Math.max(mk.mask.width, mk.mask.height) : 0;
+  $('growVal').textContent = g + '%'; scheduleEffective();
+  $('growHint').textContent = `ขยายพื้นที่ที่เลือกออกไป ${g}% ของด้านยาว${long ? ` (≈ ${Math.round(g / 100 * long)} px)` : ''} ให้ครอบขอบนุ่มและเงาของวัตถุ · ค่าเริ่มต้น ${growDefault()}% (จากผลทดสอบ: พื้นที่ที่ชิดขอบวัตถุเกินไปทำให้โมเดลวาดเงาโครงร่างเดิมซ้ำ)${st.growTouched ? ' · ตอนนี้ใช้ค่าที่คุณตั้งเอง' : ''}`;
+}
+function renderLscale() {
+  const v = +$('lscale').value;
+  $('lscaleVal').textContent = v.toFixed(1);
+  $('lscaleRow').hidden = !$('lora').value;   // a weight means nothing without a LoRA
+}
+function loraScale() { const l = st.loras[$('lora').value]; return l && l.scale != null ? l.scale : 1; }   // the weight the sweeps recommended (1.0 when none was measured)
+function loraChanged(applyTier = true) {
+  const l = st.loras[$('lora').value], p = l && l.preset;
+  $('loraHint').textContent = !l ? '' : (p
+    ? `ตั้งค่าตามคู่มือของ LoRA นี้: ${p.steps} สเต็ป, CFG ${p.guidance}, negative prompt เป็นช่องว่าง, ขนาดราว 1 ล้านพิกเซล (แถบสเต็ปและ CFG จะตั้งเป็นค่านี้ให้ ปรับเองได้)`
+    : 'คู่มือของ LoRA นี้ไม่ได้ระบุสเต็ป/CFG ใช้ค่าเริ่มต้นของโปรแกรม (จากผลทดสอบ)')
+    + (l.scale != null ? ` · น้ำหนักเริ่มต้น ${l.scale} (จากผลทดสอบการเทียบน้ำหนัก ปรับเองได้)` : '');
+  $('lscale').value = 'lscale' in saved ? saved.lscale : loraScale();   // a weight the user set is kept; otherwise the recommended one
+  $('loraNote').textContent = (l && l.note) || '';
+  if (p && p.tier && applyTier) st.tier = p.tier;
+  renderSteps(); renderGuid(); renderLscale();
+}
+async function refresh() {
+  try { st.state = await (await fetch('/api/state')).json(); } catch { return; }
+  const s = st.state;
+  $('mdot').className = 'dot ' + (s.model_ready ? 'ok' : 'warn');
+  $('mtxt').textContent = s.model_ready ? 'โมเดลพร้อม' : 'โมเดลไม่พร้อม';
+  $('qbtn').disabled = !!s.busy; $('qbtn').title = s.busy ? 'ปิดไม่ได้ขณะมีงานรันหรือรอคิว' : 'ปิดโปรแกรมนี้ทั้งหมด โมเดลที่ค้างใน RAM จะถูกคืน (เปิดใหม่ด้วย Start HaloImageStudio.command)';
+  fillLoras(s.loras || []);
+  $('go').disabled = !s.model_ready || s.busy;
+  $('grid').replaceChildren(...s.gallery.map(g => {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    const img = document.createElement('img'); img.src = '/outputs/' + g.name; img.loading = 'lazy'; img.alt = ''; img.title = g.prompt || '';
+    img.onclick = () => { show(g.name); scrollTo({top: 0, behavior: 'smooth'}); };
+    const bar = document.createElement('div');
+    const e = document.createElement('button'); e.textContent = 'แก้ต่อ'; e.onclick = () => useAs('edit', g.name);
+    const r = document.createElement('button'); r.textContent = 'อ้างอิง'; r.onclick = () => useAs('reference', g.name);
+    const d = Object.assign(document.createElement('a'), {href: '/outputs/' + g.name, download: g.name, textContent: 'โหลด'});
+    const x = document.createElement('button'); x.textContent = 'ลบ'; x.className = 'danger'; x.onclick = () => delImage(g.name);
+    bar.append(e, r, d, x); cell.append(img, bar); return cell;
+  }));
+}
+
+// ---------------- wiring ----------------
+$('tabs').onclick = e => { const t = e.target.closest('.tab'); if (!t) return; st.mode = t.dataset.mode; st._editTouched = false; store.set('mode', st.mode); renderModes(); };
+$('drop').onclick = () => $('file').click();
+$('pickBtn').onclick = e => { e.stopPropagation(); openPicker(); };
+$('pickClose').onclick = () => { $('picker').hidden = true; };
+$('picker').onclick = e => { if (e.target === $('picker')) $('picker').hidden = true; };
+$('file').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); addFiles(e.dataTransfer.files); };
+$('preset').onchange = presetChanged;
+$('toPaint').onclick = () => { st.maskMode = 'paint'; renderMaskBox(); };
+$('maskSeg').onclick = e => { const b = e.target.closest('button'); if (b) { st.maskMode = b.dataset.m; renderMaskBox(); } };
+$('toolSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  mk.tool = b.dataset.t; mk.erase = mk.tool === 'erase';
+  document.querySelectorAll('#toolSeg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('maskCanvas').classList.toggle('pick', pickTool());
+  setPickStatus(pickTool() ? pickHints[mk.tool] : ''); clearPreview();
+  syncToolButtons();
+};
+$('levelSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  sg.level = b.dataset.l; keep('seglevel', sg.level); clearPreview();
+  document.querySelectorAll('#levelSeg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+};
+$('refineSeg').onclick = e => { const b = e.target.closest('button'); if (b) { mk.tool = b.dataset.t; mk.erase = false; $('maskCanvas').classList.add('pick'); setPickStatus(pickHints[mk.tool]); clearPreview(); syncToolButtons(); } };
+$('brush').oninput = () => { $('brushVal').textContent = $('brush').value; };
+$('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
+$('maskClear').onclick = () => maskOp({t: 'clear'});
+$('maskInvert').onclick = () => maskOp({t: 'invert'});
+$('maskImport').onclick = () => $('maskFile').click();
+$('maskFile').onchange = e => { importMask(e.target.files[0]); e.target.value = ''; };
+const mc = $('maskCanvas');
+mc.onpointerdown = e => {
+  if (!mk.mask) return;
+  if (pickTool()) return commitPick(e);
+  try { mc.setPointerCapture(e.pointerId); } catch { /* keeps drawing as long as the pointer stays on the canvas */ }
+  mk.drawing = true;
+  const p = maskPoint(e); mk.cur = {t: 's', erase: mk.erase, size: brushPx(), pts: [p]}; liveStroke(p, p);
+};
+mc.onpointermove = e => { if (!mk.drawing) { if (pickTool()) return previewAt(e); mk.hover = maskPoint(e); return redrawMask(); } const p = maskPoint(e), last = mk.cur.pts[mk.cur.pts.length - 1]; mk.cur.pts.push(p); liveStroke(last, p); };
+mc.onpointerleave = () => { mk.hover = null; if (pickTool()) clearPreview(); else if (mk.img) redrawMask(); };
+mc.onpointerup = mc.onpointercancel = () => { if (mk.drawing) { mk.drawing = false; pushOp(mk.cur); mk.cur = null; } };
+$('lora').onchange = () => { keep('lora', $('lora').value); forget('lscale'); loraChanged(!('tier' in saved)); };   // a weight set for another LoRA does not carry over   // a size the user picked is not overridden by the LoRA's recommendation
+$('lscale').oninput = () => { keep('lscale', +$('lscale').value); renderLscale(); };
+$('growRange').oninput = () => { st.growTouched = true; keep('grow', +$('growRange').value); renderGrow(); };
+$('shapeSeg').onclick = e => { const b = e.target.closest('button'); if (b) { st.shapeTouched = true; st.shape = b.dataset.s; keep('shape', st.shape); renderShape(); } };
+$('growReset').onclick = () => { st.growTouched = false; st.shapeTouched = false; forget('grow'); forget('shape'); renderGrow(); renderShape(); };
+$('lscaleReset').onclick = () => { forget('lscale'); $('lscale').value = loraScale(); renderLscale(); };
+$('neg').onchange = () => keep('negative', $('neg').value);
+$('strength').onchange = () => { const v = $('strength').value; v === '' ? forget('strength') : keep('strength', v); };
+$('resetAll').onclick = resetAll;
+$('stepCache').onchange = () => keep('stepcache', $('stepCache').checked);
+$('stepsRange').oninput = () => { st.stepsTouched = true; keep('steps', +$('stepsRange').value); renderSteps(); };
+$('stepsReset').onclick = () => { st.stepsTouched = false; forget('steps'); renderSteps(); };
+$('guidRange').oninput = () => { st.guidTouched = true; keep('guidance', +$('guidRange').value); renderGuid(); };
+$('guidReset').onclick = () => { st.guidTouched = false; forget('guidance'); renderGuid(); };
+$('go').onclick = go;
+$('cancel').onclick = () => st.jobs.forEach(id => post('/api/cancel/' + id, {}));
+$('delBtn').onclick = () => st.shown && delImage(st.shown);
+$('useEdit').onclick = () => st.shown && useAs('edit', st.shown);
+$('useRef').onclick = () => st.shown && useAs('reference', st.shown);
+$('fab').onclick = () => { $('tasks').hidden = !$('tasks').hidden; if (!$('tasks').hidden) { renderTasks(); loadJobs(); } };
+$('qbtn').onclick = async () => {
+  if (!confirm('ปิดโปรแกรม HaloImageStudio?\nโมเดลที่ค้างใน RAM จะถูกคืนทั้งหมด (เปิดใหม่ด้วย Start HaloImageStudio.command)')) return;
+  $('qbtn').disabled = true;
+  let r; try { r = await post('/api/quit', {}); } catch { r = {ok: false, error: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'}; }
+  if (!r.ok) { showErr(r.error || 'ปิดโปรแกรมไม่สำเร็จ'); return refresh(); }
+  document.body.innerHTML = '<div style="max-width:520px;margin:18vh auto;text-align:center;font-family:inherit;color:#555;line-height:1.7"><h2>ปิดโปรแกรมแล้ว</h2><p>RAM ถูกคืนทั้งหมด เปิดใหม่ด้วย <b>Start HaloImageStudio.command</b></p></div>';
+};
+
+// defaults.json (shared with the CLI and the server) decides what is preselected; the user's own choices win
+function start() {
+st.mode = store.get('mode', 'generate'); if (!MODES[st.mode]) st.mode = 'generate';
+st.count = COUNTS.includes(saved.count) ? saved.count : 1;
+st.ratio = saved.ratio || '1:1'; st.tier = saved.tier || st.defaults.tier;
+if ('steps' in saved) { st.stepsTouched = true; $('stepsRange').value = saved.steps; }
+if ('guidance' in saved) { st.guidTouched = true; $('guidRange').value = saved.guidance; }
+if ('grow' in saved) { st.growTouched = true; $('growRange').value = saved.grow; }
+if ('shape' in saved) { st.shapeTouched = true; st.shape = saved.shape; }
+if ('seglevel' in saved) { sg.level = String(saved.seglevel); document.querySelectorAll('#levelSeg button').forEach(x => x.setAttribute('aria-pressed', x.dataset.l === sg.level)); }
+$('stepCache').checked = 'stepcache' in saved ? !!saved.stepcache : !!st.defaults.step_cache;
+$('neg').value = saved.negative || ''; $('lscale').value = saved.lscale ?? 1; $('strength').value = saved.strength ?? '';
+renderSavedInfo();
+if (st.ratio === 'orig') st.ratio = '1:1';
+$('neg').placeholder = st.defaults.negative ? 'ค่าเริ่มต้น: ' + st.defaults.negative : '';
+renderCount(); renderModes(); renderSteps(); renderGuid(); refresh(); loadJobs(); setInterval(refresh, 8000); setInterval(loadJobs, 2500);
+fetch('/api/templates').then(r => r.json()).then(t => { TEMPLATES = t; renderTpls(); });
+}
+fetch('/api/defaults').then(r => r.json()).then(d => { st.defaults = {...st.defaults, ...d}; }).catch(() => {}).finally(start);
+</script>
+</body>
+</html>

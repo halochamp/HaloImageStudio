@@ -1,0 +1,132 @@
+[
+ {
+  "id": "real",
+  "name": "ภาพถ่ายสมจริง",
+  "c": [
+   "#c9d6df",
+   "#8aa0ad"
+  ],
+  "tone": "ultra realistic photograph, natural lighting, sharp focus, 35mm lens",
+  "subject": "a candid portrait of a person outdoors"
+ },
+ {
+  "id": "studio",
+  "name": "พอร์ตเทรตสตูดิโอ",
+  "c": [
+   "#e9dccf",
+   "#b8a08a"
+  ],
+  "tone": "professional studio portrait, soft box lighting, shallow depth of field, 85mm lens",
+  "subject": "a portrait of a person in a studio"
+ },
+ {
+  "id": "golden",
+  "name": "แสงทอง",
+  "c": [
+   "#f6d9a0",
+   "#e59a4d"
+  ],
+  "tone": "golden hour warm sunlight, soft glow, long shadows",
+  "subject": "a person walking on a quiet street"
+ },
+ {
+  "id": "cine",
+  "name": "ภาพยนตร์",
+  "c": [
+   "#2f4a5a",
+   "#d98f4e"
+  ],
+  "tone": "cinematic still, anamorphic lens, moody teal and orange color grading, film grain",
+  "subject": "a lone figure in a rainy city street"
+ },
+ {
+  "id": "film",
+  "name": "ฟิล์มวินเทจ",
+  "c": [
+   "#d9c7a3",
+   "#a98f72"
+  ],
+  "tone": "vintage 35mm film photo, faded colors, visible grain, light leaks",
+  "subject": "friends laughing together at a summer festival"
+ },
+ {
+  "id": "bw",
+  "name": "ขาวดำ",
+  "c": [
+   "#e8e8e8",
+   "#3a3a3a"
+  ],
+  "tone": "black and white photograph, high contrast, dramatic lighting",
+  "subject": "an elderly person by a window"
+ },
+ {
+  "id": "neon",
+  "name": "นีออนไซเบอร์",
+  "c": [
+   "#6a3fd1",
+   "#19c7d6"
+  ],
+  "tone": "cyberpunk city at night, neon lights, rain reflections, high detail",
+  "subject": "a person under neon signs"
+ },
+ {
+  "id": "anime",
+  "name": "อนิเมะ",
+  "c": [
+   "#ffc9de",
+   "#8fc7ff"
+  ],
+  "tone": "anime illustration, clean line art, vibrant colors, detailed background",
+  "subject": "a girl standing in a flower field"
+ },
+ {
+  "id": "water",
+  "name": "สีน้ำ",
+  "c": [
+   "#cfe6f0",
+   "#f1d5d5"
+  ],
+  "tone": "soft watercolor painting, paper texture, gentle color washes",
+  "subject": "a quiet village by a river"
+ },
+ {
+  "id": "oil",
+  "name": "สีน้ำมัน",
+  "c": [
+   "#b88b4a",
+   "#6f4a2a"
+  ],
+  "tone": "oil painting, visible brush strokes, rich colors, classical composition",
+  "subject": "a still life of fruit on a table"
+ },
+ {
+  "id": "product",
+  "name": "สินค้า/โฆษณา",
+  "c": [
+   "#f4f4f4",
+   "#dcdcdc"
+  ],
+  "tone": "clean commercial product photography, seamless white background, soft shadows",
+  "subject": "a perfume bottle"
+ },
+ {
+  "id": "pastel",
+  "name": "พาสเทลมินิมอล",
+  "c": [
+   "#fbd9e3",
+   "#d7ecdf"
+  ],
+  "tone": "minimalist pastel flat illustration, soft colors, simple shapes",
+  "subject": "a cozy room with plants"
+ },
+ {
+  "id": "dark",
+  "name": "มืดหม่น",
+  "c": [
+   "#3b3b3f",
+   "#16161a"
+  ],
+  "tone": "dark moody low-key lighting, gritty, desaturated colors, dramatic shadows",
+  "subject": "a person in a dim corridor"
+ }
+]
