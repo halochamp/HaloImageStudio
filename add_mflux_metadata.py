@@ -5,16 +5,16 @@ Two differences, both in the safetensors *header* only (tensor bytes are copied 
     mlx-community writes just {"format": "mlx"}, so mflux transposed the conv weights a second time.
   * a few parameter names differ (transformer modulation / timestep embedder, text-encoder prefix).
 
-    python add_mflux_metadata.py <mflux_version> [--keep-vision]
+    python add_mflux_metadata.py [--keep-vision]        (model_manager.py runs it after the download)
 """
-import json, os, shutil, struct, sys
+import importlib.metadata, json, os, shutil, struct, sys
 from pathlib import Path
 
 ROOT = Path(os.environ.get("HALO_MODELS_DIR", "~/Models")).expanduser() / "ImageStudio"
 
 SRC = ROOT / "Qwen-Image-2.1-MLX-4bit"
 LEVEL = {"transformer": "4", "text_encoder": "4", "vae": "None"}
-MFLUX_VERSION = sys.argv[1]
+MFLUX_VERSION = importlib.metadata.version("mflux")
 KEEP_VISION = "--keep-vision" in sys.argv
 DST = ROOT / ("Qwen-Image-2.1-MLX-4bit-mflux" + ("-edit" if KEEP_VISION else ""))
 
@@ -104,13 +104,13 @@ def rewrite(src: Path, dst: Path, component: str) -> None:
     print(f"rewrote {component}: kept {len(kept)} of {len(header)} tensors", flush=True)
 
 
-if DST.exists():
-    shutil.rmtree(DST)
+WORK = DST.with_name(DST.name + ".making")     # gets its real name only when it is complete
+shutil.rmtree(WORK, ignore_errors=True)
 for path in sorted(SRC.rglob("*")):
     rel = path.relative_to(SRC)
     if ".cache" in rel.parts or not path.is_file():
         continue
-    target = DST / rel
+    target = WORK / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix == ".safetensors":
         rewrite(path, target, rel.parts[0])
@@ -118,4 +118,7 @@ for path in sorted(SRC.rglob("*")):
         continue  # the index names the original tensors; mflux then reads the directory instead
     else:
         shutil.copy2(path, target)
+if DST.exists():
+    shutil.rmtree(DST)
+WORK.rename(DST)
 print("done ->", DST)

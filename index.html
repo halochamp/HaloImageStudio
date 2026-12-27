@@ -1084,11 +1084,11 @@ function loraChanged(applyTier = true) {
 async function refresh() {
   try { st.state = await (await fetch('/api/state')).json(); } catch { return; }
   const s = st.state;
-  $('mdot').className = 'dot ' + (s.model_ready ? 'ok' : 'warn');
-  $('mtxt').textContent = s.model_ready ? 'โมเดลพร้อม' : 'โมเดลไม่พร้อม';
+  $('mdot').className = 'dot ' + (s.model_ready || s.edit_ready ? 'ok' : 'warn');
+  $('mtxt').textContent = s.model_ready || s.edit_ready ? 'โมเดลพร้อม' : 'ยังไม่มีโมเดล';
   $('qbtn').disabled = !!s.busy; $('qbtn').title = s.busy ? 'ปิดไม่ได้ขณะมีงานรันหรือรอคิว' : 'ปิดโปรแกรมนี้ทั้งหมด โมเดลที่ค้างใน RAM จะถูกคืน (เปิดใหม่ด้วย Start HaloImageStudio.command)';
   fillLoras(s.loras || []);
-  $('go').disabled = !s.model_ready || s.busy;
+  $('go').disabled = !(s.model_ready || s.edit_ready) || s.busy;
   $('grid').replaceChildren(...s.gallery.map(g => {
     const cell = document.createElement('div'); cell.className = 'cell';
     const img = document.createElement('img'); img.src = '/outputs/' + g.name; img.loading = 'lazy'; img.alt = ''; img.title = g.prompt || '';
@@ -1189,10 +1189,11 @@ $('neg').value = saved.negative || ''; $('lscale').value = saved.lscale ?? 1; $(
 renderSavedInfo();
 if (st.ratio === 'orig') st.ratio = '1:1';
 $('neg').placeholder = st.defaults.negative ? 'ค่าเริ่มต้น: ' + st.defaults.negative : '';
-renderCount(); renderModes(); renderSteps(); renderGuid(); refresh(); loadJobs(); setInterval(refresh, 8000); setInterval(loadJobs, 2500);
+addEventListener('halo-models', refresh); renderCount(); renderModes(); renderSteps(); renderGuid(); refresh(); loadJobs(); setInterval(refresh, 8000); setInterval(loadJobs, 2500);
 fetch('/api/templates').then(r => r.json()).then(t => { TEMPLATES = t; renderTpls(); });
 }
 fetch('/api/defaults').then(r => r.json()).then(d => { st.defaults = {...st.defaults, ...d}; }).catch(() => {}).finally(start);
 </script>
+<script src="/models.js"></script>
 </body>
 </html>

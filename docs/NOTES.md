@@ -19,7 +19,7 @@ does **not** load in mflux as downloaded. Why, and the fix (`add_mflux_metadata.
   conversion source. mflux-native repos exist (`mlx-community/Qwen-Image-2.1-mflux-q4`, `OsaurusAI/Qwen-Image-2.1-mflux-4bit`) but
   were not downloaded (another ~10 GB at 0.4 MB/s).
 - Download on this network ≈ 0.4 MB/s. The default `hf` xet transfer buffered data in RAM and a connection drop killed the process; what
-  worked: `HF_HUB_DISABLE_XET=1` plus a retry/resume loop (`download.py`, `download_lora.py`). 1 of 3 big files stalls at ~36 MB when the
+  worked: `HF_HUB_DISABLE_XET=1` plus a retry/resume loop (today `model_manager.py`). 1 of 3 big files stalls at ~36 MB when the
   server closes the connection; the loop resumes it.
 
 
@@ -114,7 +114,7 @@ Bugs found and fixed (all reproduced first, by driving the real page in headless
 - Not a bug: mflux 0.24 applies the EXIF rotation itself (`open_oriented` in the Qwen 2.1 edit path), same as the browser canvas and `sam_start` (`exif_transpose`). Read from source, NOT yet run with a real iPhone JPEG.
 
 Click-to-select (the page's "คลิก / วาดเอง" box, tools แปรง / ยางลบ / คลิกเลือก / คลิกเอาออก / ＋ เสริม / － ตัดออก):
-- Model: `facebook/sam2.1-hiera-tiny` (156 MB, Apache-2.0) in `~/Models/ImageStudio/sam2.1-hiera-tiny` via `download_sam.py`; runs through transformers `Sam2Model` on MPS. Needs `torchvision` (only package beyond mflux's own; `requirements.txt`). Load + embed one image ≈ 4 s, each click 13–18 ms, ~1 GB. Loaded on first use and then stays resident (≈1 GB; restart the server to free it).
+- Model: `facebook/sam2.1-hiera-tiny` (156 MB, Apache-2.0) in `~/Models/ImageStudio/sam2.1-hiera-tiny` (model `sam` of the Models window); runs through transformers `Sam2Model` on MPS. Needs `torchvision` (only package beyond mflux's own; `requirements.txt`). Load + embed one image ≈ 4 s, each click 13–18 ms, ~1 GB. Loaded on first use and then stays resident (≈1 GB; restart the server to free it).
 - The hover highlight is switched off while a job runs (the edit job needs ~19 GB); clicking still works.
 - Lesson: several positive points sent in ONE request make SAM treat them as one object (watch: dial + strap + lug → whole watch, 4.1 %). Clicking parts separately and uniting the masks is fragile: one click on the case edge hit the skin and selected the whole arm (25.8 %). Hence ＋/－ (Shift/Alt+click): they replace the last object's mask with one asked from all its points.
 - `clean_mask` removes islands/holes below 0.1 % of the image (SAM speckle in textured areas).

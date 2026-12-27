@@ -24,6 +24,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
 
+import idle_exit
+import model_manager
+
+IDLE = idle_exit.Idle()     # ends the server after 24 hours without use
+
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "outputs"
 UPLOADS = ROOT / "uploads"
@@ -162,9 +167,10 @@ def prune_jobs(keep: int = 300) -> None:
         jobs.pop(job["id"], None)
 
 
-def model_ready() -> bool:
-    # a local_dir download keeps partial files under .cache, so a present weight file is a complete one
-    return all(any((MODEL_DIR / part).glob("*.safetensors")) for part in ("transformer", "text_encoder", "vae"))
+def model_ready(edit: bool = False) -> bool:
+    """Is the model that draws (or the one that edits) here? The conversion gives a folder its name only when it is complete."""
+    folder = EDIT_MODEL_DIR if edit else MODEL_DIR
+    return all(any((folder / part).glob("*.safetensors")) for part in ("transformer", "text_encoder", "vae"))
 
 
 def resolve_ref(ref: str) -> Path:
@@ -415,7 +421,7 @@ def sam_load() -> dict:
     if sam_state:
         return sam_state
     if not (SAM_DIR / "model.safetensors").is_file():
-        raise RuntimeError(f"ยังไม่มีโมเดลเลือกพื้นที่ ({SAM_DIR}) รัน: .venv/bin/python download_sam.py")
+        raise RuntimeError(f"ยังไม่มีโมเดลเลือกพื้นที่ ({SAM_DIR}) กดปุ่ม โมเดล แล้วดาวน์โหลด SAM 2.1 Tiny")
     try:
         import torch
         import torchvision  # noqa: F401  (the SAM image processor refuses to load without it)
@@ -675,13 +681,18 @@ class Handler(BaseHTTPRequestHandler):
     def get(self) -> None:
         path = unquote(urlparse(self.path).path)
         if path == "/":
+            IDLE.used()
             return self.reply(200, STATIC.read_bytes(), "text/html; charset=utf-8")
+        if path == "/models.js":
+            return self.reply(200, (ROOT / "models.js").read_bytes(), "text/javascript; charset=utf-8")
+        if path == "/api/models":
+            return self.json(model_manager.overview())
         if path == "/api/defaults":
             return self.json(defaults())
         if path == "/api/templates":
             return self.json(templates())
         if path == "/api/state":
-            return self.json({"model_ready": model_ready(), "model": MODEL_DIR.name,
+            return self.json({"model_ready": model_ready(), "edit_ready": model_ready(edit=True), "model": MODEL_DIR.name,
                               "loras": [{"id": k, "label": v["label"], "preset": v["preset"], "scale": v.get("scale"), "note": v.get("note", "")}
                                         for k, v in available_loras().items()], "gallery": gallery(),
                               "busy": is_busy()})
@@ -707,6 +718,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Safety net: whatever goes wrong inside a handler becomes a JSON answer (the client used to get a dropped connection)."""
+        IDLE.used()
         try:
             self.post()
         except BadRequest as exc:
@@ -733,6 +745,11 @@ class Handler(BaseHTTPRequestHandler):
             raise BadRequest("ข้อมูลต้องเป็น JSON object เช่น {\"prompt\": \"...\"}")
         path = urlparse(self.path).path
 
+        if path == "/api/models":
+            if not model_manager.own_page(self.headers):
+                return self.json({"error": "origin"}, 403)
+            answer = model_manager.request(body, busy=is_busy())
+            return self.json(answer, 200 if answer["ok"] else 409)
         if path == "/api/generate":
             raw_refs = body.get("refs") or []
             if not isinstance(raw_refs, list):
@@ -743,6 +760,8 @@ class Handler(BaseHTTPRequestHandler):
             for ref in refs:   # fail now, with the way out, instead of after the job waited in the queue
                 if not DATA_URL.match(ref) and not ((OUT / Path(ref).name).suffix.lower() in IMAGE_SUFFIXES and (OUT / Path(ref).name).is_file()):
                     return self.json({"error": "อ่านภาพอ้างอิงไม่ได้ ใช้ได้เฉพาะ PNG / JPEG / WebP หรือภาพในแกลเลอรี (ไฟล์ HEIC ให้แปลงเป็น JPEG ก่อน)"}, 400)
+            if not model_ready(edit=bool(refs)):
+                return self.json({"error": f"ยังไม่มีโมเดล{'แก้ภาพ' if refs else 'สร้างภาพ'}ในเครื่อง กดปุ่ม โมเดล แล้วดาวน์โหลด {'qwen-image-edit' if refs else 'qwen-image'}"}, 409)
             prompt = compose_prompt(str(body.get("prompt", "")).strip(), str(body.get("template") or ""), bool(refs))
             if not prompt:
                 return self.json({"error": "ใส่ prompt หรือเลือกเทมเพลตก่อน"}, 400)
@@ -852,6 +871,17 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"error": "not found"}, 404)
 
 
+class LocalServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer without the host-name lookup: its server_bind() calls socket.getfqdn(), a network (DNS) lookup that can take
+    half a minute with a slow resolver; the studio talks to 127.0.0.1 and needs no name."""
+
+    def server_bind(self) -> None:
+        import socketserver
+
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     UPLOADS.mkdir(exist_ok=True)
@@ -859,7 +889,9 @@ def main() -> None:
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=preload_models, daemon=True).start()
     print(f"HaloImageStudio http://{HOST}:{PORT}  model={MODEL_DIR}", flush=True)
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    server = LocalServer((HOST, PORT), Handler)
+    IDLE.watch(server, lambda: any(j["status"] in ("queued", "running") for j in list(jobs.values())))
+    server.serve_forever()
 
 
 if __name__ == "__main__":

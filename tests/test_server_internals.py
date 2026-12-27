@@ -35,7 +35,7 @@ os.environ["FAKE_LOG"] = str(LOG)
 server.OUT, server.UPLOADS, server.BIN = OUT, UP, BIN
 _real_runner = server.runner_command   # kept for the command-shape checks (M1); jobs run the fake mflux below
 server.runner_command = lambda edit: [str(BIN / ("mflux-generate-qwen-2.1-edit" if edit else "mflux-generate-qwen-2.1"))]
-server.model_ready = lambda: True
+server.model_ready = lambda edit=False: True
 threading.Thread(target=server.worker, daemon=True).start()
 httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
 threading.Thread(target=httpd.serve_forever, daemon=True).start()

@@ -14,3 +14,7 @@ real_photos/
 
 # logs
 *.log
+
+# the Models window: progress, logs, the chosen model; its own copy of uv
+model_state/
+.tools/

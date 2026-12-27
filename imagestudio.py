@@ -17,6 +17,7 @@ Prints one JSON object on stdout; progress goes to stderr.
     imagestudio.py gen "..." --count 4 --no-wait                      # 4 seeds; --no-wait prints every id in "jobs", then `wait <id>` for each
     imagestudio.py jobs | gallery [--limit N]                         # recent jobs with result paths / earlier pictures (reuse one as --image)
     imagestudio.py status | templates | loras | job <id> | cancel <id>
+    imagestudio.py models [list | download ID | cancel ID | delete ID]     # which models are here; delete = to the Trash
     imagestudio.py stop                 # closes the program (the server exits, all its RAM is returned); the next order starts it again
 """
 from __future__ import annotations
@@ -36,7 +37,8 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
-BASE = "http://127.0.0.1:8095"
+PORT = int(os.environ.get("IMAGESTUDIO_PORT", "8095"))
+BASE = f"http://127.0.0.1:{PORT}"
 MAX_REFERENCES = 4   # the server refuses more (server.MAX_REFERENCES); said here before a long upload
 RATIOS = ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9")
 
@@ -53,6 +55,7 @@ USAGE = """วิธีใช้ (python3 imagestudio.py):
   wait <id> [--timeout 100]                  รอผลสูงสุดครั้งละ 100 วินาที ถ้ายังไม่เสร็จบอกความคืบหน้ากับเวลาที่เหลือ แล้วเรียกซ้ำ
   jobs | gallery [--limit N]                 งานล่าสุด (รหัส สถานะ path) / ภาพที่เคยสร้าง · --no-wait + --count ได้รหัสทั้งหมดใน "jobs" แล้ว wait ทีละรหัส
   templates | loras | status | job <id> | cancel <id> | stop
+  models [list | download ID | cancel ID | delete ID]   ดู โหลด หรือลบโมเดล (ลบ = ย้ายไปถังขยะ)
   งานแก้ภาพนาน ~4 นาที: ใช้ --no-wait แล้ว wait <id> หรือสั่ง Bash แบบ run_in_background (Bash ปกติหมดเวลา 2 นาที)
   ผลลัพธ์: JSON มี path ของ PNG (ใช้ Read ดูภาพ) · คู่มือเต็ม: CLAUDE.md ในโฟลเดอร์โปรแกรม"""
 
@@ -107,7 +110,7 @@ def call(path: str, body: dict | None = None, timeout: int = 60):
 def server_up() -> bool:
     with socket.socket() as s:
         s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", 8095)) == 0
+        return s.connect_ex(("127.0.0.1", PORT)) == 0
 
 
 def stop_program() -> dict:
@@ -541,6 +544,9 @@ def main() -> None:
     wt.add_argument("id")
     wt.add_argument("--timeout", type=int, default=100)
     wt.add_argument("--out")
+    mod = sub.add_parser("models", help="โมเดล: list | download ID | cancel ID | delete ID (ไปถังขยะ)")
+    mod.add_argument("action", nargs="?", default="list", choices=("list", "download", "cancel", "delete", "use"))
+    mod.add_argument("id", nargs="?", default="")
     for name in ("status", "templates", "loras"):
         sub.add_parser(name)
     sub.add_parser("jobs", help="งานล่าสุดของเซิร์ฟเวอร์ (รหัส สถานะ ไฟล์ผลลัพธ์)")
@@ -559,9 +565,12 @@ def main() -> None:
         result = submit(args, {"gen": "generate", "edit": "edit", "ref": "reference"}[args.cmd])
     else:
         ensure_server()
-        if args.cmd == "status":
+        if args.cmd == "models":
+            result = call("/api/models") if args.action == "list" else call("/api/models", {"action": args.action, "id": args.id})
+            result = {"status": "ok" if result.get("ok") else "error", **result}
+        elif args.cmd == "status":
             state = call("/api/state")
-            result = {k: state[k] for k in ("model_ready", "busy")} | {"loras": [l["id"] for l in state["loras"]]}
+            result = {k: state[k] for k in ("model_ready", "edit_ready", "busy")} | {"loras": [l["id"] for l in state["loras"]]}
         elif args.cmd == "templates":
             result = [{"id": t["id"], "name": t["name"], "tone": t["tone"]} for t in call("/api/templates")]
         elif args.cmd == "loras":

@@ -1,7 +1,7 @@
 # HaloImageStudio — notes for coding agents
 
 A local image studio on Apple MLX (Qwen Image 2.1, 4-bit, driven through mflux): a web page at <http://127.0.0.1:8095> and a command-line
-channel (`imagestudio.py`) so an agent can order pictures by query. Install: `./install.sh` (add `--models` for the weights).
+channel (`imagestudio.py`) so an agent can order pictures by query. Install: `./install.sh [MODEL ID ...]`; models come and go with the page's Models window or `imagestudio.py models [list|download ID|cancel ID|delete ID]` (ask the user before a download: size and licence).
 Measurements behind the defaults: [`docs/NOTES.md`](docs/NOTES.md). Licences and responsible use: `THIRD_PARTY_LICENSES.md`.
 
 ## Start / stop
@@ -43,7 +43,9 @@ The server never refuses a job on memory grounds; a job that runs out of memory 
 
 - `server.py` HTTP API + job queue (one mflux subprocess per job) · `index.html`, `templates.json` web UI and tone templates
 - `imagestudio.py` the CLI · `start.sh` launcher · `lowram.py` the launcher every job goes through
-- `add_mflux_metadata.py` converts the mlx-community 4-bit download into the layout mflux loads; `download.py`, `download_sam.py` fetch weights
+- `add_mflux_metadata.py` converts the mlx-community 4-bit download into the layout mflux loads (`--keep-vision` = the editing layout)
+- `model_manager.py` downloads and deletes models (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
+  `model_list.py` what this studio offers · `weights/manifest_*.txt` `repo@revision|path|size|sha256|place` · state and logs in `model_state/` (git-ignored)
 - Weights live outside the repository: `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Overrides: `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS`, `IMAGESTUDIO_PORT`.
 
 ## Tests

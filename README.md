@@ -14,14 +14,17 @@ Everything runs on your Mac: no remote image API, no account.
 - **Click to select** (SAM 2.1 Tiny): click an object to get a mask, then remove it (the validated "box + 8 % margin" recipe) or cut it out in seconds without any AI repaint.
 - **Reference** mode: up to 4 pictures plus a prompt ("the person in image 1 wearing the jacket from image 2").
 - **Low memory**: every job runs through `lowram.py`: about 6.4 GiB at 1024 px for a new picture and about 14.9 GiB for an edit (stock mflux needs about 36 GiB). One job at a time, the model leaves RAM after each picture.
+- **Models window**: download, pause and delete models (to the Trash) with buttons on the page, with size, RAM and licence of each; a download goes on where it stopped and every big file is checked.
 - **Agent-friendly CLI**: every command prints one JSON object and failures carry a `hint`.
 - Bring your own **LoRAs**: drop `*.safetensors` into `~/Models/ImageStudio/loras` and they appear in the page and `imagestudio.py loras`. None is bundled.
 
 ![HaloImageStudio, edit mode](docs/images/edit.png)
 
+![HaloImageStudio, the Models window](docs/images/models.png)
+
 ## Requirements
 
-- A Mac with Apple Silicon (M1 or newer), macOS, **16 GB RAM or more** (32 GB+ recommended for edits), about 30 GB of free disk for the weights.
+- A Mac with Apple Silicon (M1 or newer), macOS, **16 GB RAM or more** (32 GB+ recommended for edits), free disk: 20 GB for creating pictures, 11 GB more for editing, 0.2 GB for click-select.
 - Python 3.10+ (`brew install python@3.12`). Google Chrome only if you run the page tests.
 
 ## Install
@@ -29,11 +32,12 @@ Everything runs on your Mac: no remote image API, no account.
 ```bash
 git clone https://github.com/halochamp/HaloImageStudio.git
 cd HaloImageStudio
-./install.sh --models     # .venv + packages, then downloads (~10.5 GB) and converts the Qwen Image 2.1 weights
+./install.sh              # .venv + packages (about 1 GB), then lists the models
+./start.sh                # opens the page: press "โมเดล" (Models), then "ดาวน์โหลด" (Download)
 ```
 
-Or double-click `Setup HaloImageStudio.command`. Without `--models` it only installs the Python packages and asks before the big download.
-Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Keep the original `Qwen-Image-2.1-MLX-4bit` folder: it is the source of the two converted layouts.
+Or double-click `Setup HaloImageStudio.command`, which does both. From the command line: `imagestudio.py models`, then `models download|cancel|delete ID` (`qwen-image`, `qwen-image-edit`, `sam`).
+Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Creating and editing use two layouts converted from the same 10.5 GB download; the second one needs no new download.
 
 ## Use it
 

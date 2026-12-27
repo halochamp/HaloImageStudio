@@ -1,7 +1,7 @@
 # Third-party software and model licences
 
-HaloImageStudio's own code is MIT (see `LICENSE`). It does **not** contain or redistribute any model weights; `install.sh --models`
-downloads them from Hugging Face on your request. **You are responsible for following each licence below.**
+HaloImageStudio's own code is MIT (see `LICENSE`). It does **not** contain or redistribute any model weights; it downloads them
+from Hugging Face when you press Download (or run `models download`). **You are responsible for following each licence below.**
 
 | Component | Used for | Licence |
 |---|---|---|
