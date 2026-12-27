@@ -28,6 +28,8 @@ done
 .venv/bin/python -m pip install --quiet --upgrade pip
 .venv/bin/python -m pip install --quiet -r requirements.txt
 .venv/bin/python -c "import mflux, PIL, numpy; print('packages OK, mflux', __import__('importlib.metadata').metadata.version('mflux'))"
+# the small headless browser that writes words over pictures (about 190 MB, in ~/Library/Caches/ms-playwright)
+.venv/bin/python -m playwright install --only-shell chromium || echo "[warn] the browser for text on pictures could not be downloaded; run ./install.sh again later. Everything else works."
 
 if [ "$#" -gt 0 ]; then
   echo "=== downloading: $* ==="

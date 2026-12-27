@@ -295,13 +295,15 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
         <button class="btn" id="zoomBtn">ขยาย / zoom</button>
         <button class="btn" id="useEdit">แก้ภาพนี้ต่อ</button>
         <button class="btn" id="useRef">ใช้เป็นภาพอ้างอิง</button>
+        <button class="btn" id="useText">ใส่ข้อความ</button>
         <a class="btn" id="dl" download>ดาวน์โหลด</a>
         <button class="btn danger" id="delBtn">ลบภาพนี้</button>
       </div>
       <div class="batch" id="batch" hidden></div>
     </section>
     <section class="card gal">
-      <h2>ภาพที่เคยสร้าง</h2>
+      <h2>ภาพที่เคยสร้าง <button class="btn" id="textFileBtn" type="button" style="float:right">ใส่ข้อความบนภาพจากเครื่อง</button></h2>
+      <input type="file" id="textFile" accept="image/png,image/jpeg,image/webp" hidden>
       <div id="grid"></div>
     </section>
   </div>
@@ -330,6 +332,7 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
   </div>
 </div>
 
+<script src="/text_panel.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const MODES = {
@@ -991,6 +994,10 @@ function useAs(mode, name) {
   renderModes(); addRef({src: name, thumb: '/outputs/' + name}); $('controls').scrollIntoView({behavior: 'smooth'});
 }
 
+// ---------------- words over a picture (text_panel.js) ----------------
+function writeOn(name) { const g = ((st.state && st.state.gallery) || []).find(x => x.name === name); (g && g.text ? TextPanel.change(g) : TextPanel.open(name, {})).catch(() => showErr('เปิดหน้าใส่ข้อความไม่ได้')); }
+TextPanel.saved = async name => { await refresh(); show(name); scrollTo({top: 0, behavior: 'smooth'}); };
+
 // ---------------- task panel ----------------
 async function loadJobs() {
   let rows; try { rows = await (await fetch('/api/jobs')).json(); } catch { return; }
@@ -1113,9 +1120,10 @@ async function refresh() {
     const bar = document.createElement('div');
     const e = document.createElement('button'); e.textContent = 'แก้ต่อ'; e.onclick = () => useAs('edit', g.name);
     const r = document.createElement('button'); r.textContent = 'อ้างอิง'; r.onclick = () => useAs('reference', g.name);
+    const w = document.createElement('button'); w.textContent = g.text ? 'แก้ข้อความ' : 'ข้อความ'; w.onclick = () => writeOn(g.name);
     const d = Object.assign(document.createElement('a'), {href: '/outputs/' + g.name, download: g.name, textContent: 'โหลด'});
     const x = document.createElement('button'); x.textContent = 'ลบ'; x.className = 'danger'; x.onclick = () => delImage(g.name);
-    bar.append(e, r, d, x); cell.append(img, bar); return cell;
+    bar.append(e, r, w, d, x); cell.append(img, bar); return cell;
   }));
 }
 
@@ -1180,6 +1188,9 @@ $('guidReset').onclick = () => { st.guidTouched = false; forget('guidance'); ren
 $('go').onclick = go;
 $('cancel').onclick = () => st.jobs.forEach(id => post('/api/cancel/' + id, {}));
 $('delBtn').onclick = () => st.shown && delImage(st.shown);
+$('useText').onclick = () => st.shown && writeOn(st.shown);
+$('textFileBtn').onclick = () => $('textFile').click();
+$('textFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) TextPanel.fromFile(f); };
 $('useEdit').onclick = () => st.shown && useAs('edit', st.shown);
 $('useRef').onclick = () => st.shown && useAs('reference', st.shown);
 $('fab').onclick = () => { $('tasks').hidden = !$('tasks').hidden; if (!$('tasks').hidden) { renderTasks(); loadJobs(); } };

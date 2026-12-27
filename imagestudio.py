@@ -12,6 +12,8 @@ Prints one JSON object on stdout; progress goes to stderr.
     imagestudio.py segment --image photo.jpg --object "0.5,0.4"      # click-select: mask + green overlay to check before spending 4 minutes
     imagestudio.py remove  --image photo.jpg --object "0.5,0.4" --name "the man"      # the validated object-removal recipe
     imagestudio.py cutout  --image photo.jpg --object "0.5,0.4" --bg transparent       # background removal, seconds, no GPU render
+    imagestudio.py add-text --image photo.jpg --template cover --title "คำ *สำคัญ*"   # words over a picture, no model, ~2 s (text-templates lists the templates)
+    imagestudio.py design  --html page.html --width 1080 --height 1350 --image a.png    # a picture from your own HTML and CSS (text-templates --guide)
     imagestudio.py edit "..." --image photo.jpg --mask mask.png      # edit only the masked region
     imagestudio.py wait <id>                                          # blocks up to 100 s per call: safe inside a 2-minute tool timeout
     imagestudio.py gen "..." --count 4 --no-wait                      # 4 seeds; --no-wait prints every id in "jobs", then `wait <id>` for each
@@ -52,6 +54,10 @@ USAGE = """วิธีใช้ (python3 imagestudio.py):
   remove --image f.jpg --object "x,y" --name "the man"      ลบวัตถุ (ต้องระบุชื่อสั้นๆ เช่น the man) ใช้ --dry-run ดูพื้นที่ที่จะวาดใหม่ก่อน (ราว 4 นาทีต่อภาพ)
   cutout --image f.jpg --object "x,y" [--bg transparent|white|black|grey]   ตัดพื้นหลัง ไม่ใช้ AI วาดใหม่
   edit "คำสั่ง" --image f.jpg --mask m.png [--mask-grow 3] [--mask-shape box]   แก้เฉพาะบริเวณในมาสก์ (ขาว = แก้)
+  text-templates [--guide]                   แบบข้อความทั้งหมด (--guide = คู่มือสำหรับ agent รวมวิธีออกแบบเองและคำแนะนำฟอนต์)
+  add-text --image f.png --template cover --title "คำ *สำคัญ*" [--subtitle ..] [--label ..] [--detail ..] [--point .. --point ..] [--position bottom] [--color gold] [--out f.png]
+                                             เขียนข้อความบนภาพด้วยแบบสำเร็จ (~2 วินาที ไม่ใช้โมเดล) เปิดดูภาพก่อนเลือกแบบและตำแหน่งเสมอ
+  design --html งาน.html [--width 1080 --height 1350] [--image a.png ...] [--out f.png]   วาดภาพจาก HTML/CSS ที่ออกแบบเอง · แก้: design --change-of ผลลัพธ์.png --change "คำเดิม" "คำใหม่"
   wait <id> [--timeout 100]                  รอผลสูงสุดครั้งละ 100 วินาที ถ้ายังไม่เสร็จบอกความคืบหน้ากับเวลาที่เหลือ แล้วเรียกซ้ำ
   jobs | gallery [--limit N]                 งานล่าสุด (รหัส สถานะ path) / ภาพที่เคยสร้าง · --no-wait + --count ได้รหัสทั้งหมดใน "jobs" แล้ว wait ทีละรหัส
   templates | loras | status | job <id> | cancel <id> | stop
@@ -157,6 +163,63 @@ def need_imaging() -> None:
         if py.exists() and Path(sys.prefix).resolve() != venv.resolve():
             os.execv(str(py), [str(py), str(Path(__file__).resolve()), *sys.argv[1:]])
         fail("ต้องใช้ Pillow + numpy: รันด้วย .venv/bin/python")
+
+
+def use_venv() -> None:
+    """add-text / design need Playwright, which only the project's venv has."""
+    venv = ROOT / ".venv"
+    py = venv / "bin" / "python"
+    if Path(sys.prefix).resolve() != venv.resolve():
+        if not py.exists():
+            fail("ไม่พบ .venv ของสตูดิโอภาพ")
+        os.execv(str(py), [str(py), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+def picture_path(value: str) -> str:
+    """A file, or the name of a picture in the gallery."""
+    path = Path(value).expanduser()
+    if not path.is_file() and (ROOT / "outputs" / path.name).is_file():
+        path = ROOT / "outputs" / path.name
+    if not path.is_file():
+        fail(f"ไม่พบไฟล์ภาพ: {value}")
+    return str(path.resolve())
+
+
+def deliver(result: dict, out: str | None) -> dict:
+    if out and result.get("status") == "done":
+        target = Path(out).expanduser()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(result["path"], target)
+        result = {**result, "path": str(target.resolve())}
+    return result
+
+
+def add_text_command(args) -> dict:
+    """Words over a picture from a ready template: no server, no model, about two seconds."""
+    use_venv()
+    import picture_text
+    words = {name: getattr(args, name) for name in picture_text.FIELDS}
+    result = picture_text.add_text(picture_path(args.image), args.template, words, args.point, args.position, args.color,
+                                   by_user=args.by_user, preview=bool(args.preview))
+    if args.preview and args.preview != "-" and result.get("status") == "ok":
+        target = Path(args.preview).expanduser()
+        target.write_bytes(base64.b64decode(result.pop("image").split(",", 1)[1]))
+        return {**result, "path": str(target.resolve())}
+    if result.get("status") == "done":
+        result["look"] = "เปิดดูภาพผลลัพธ์ก่อนส่งต่อ ถ้าจะแก้คำหรือตำแหน่ง ให้สั่ง add-text ใหม่กับภาพเดิมที่ยังไม่มีข้อความ"
+    return deliver(result, args.out)
+
+
+def design_command(args) -> dict:
+    """A picture drawn from the caller's own HTML and CSS."""
+    use_venv()
+    import picture_text
+    change_of = args.change_of
+    if change_of and not change_of.startswith("draft-"):
+        change_of = picture_path(change_of)
+    result = picture_text.design(str(Path(args.html).expanduser().resolve()) if args.html else None, args.width, args.height,
+                                 [picture_path(image) for image in args.image or []] or None, change_of, dict(args.change) if args.change else None)
+    return deliver(result, args.out)
 
 
 def png_size(path) -> list[int] | None:
@@ -540,6 +603,28 @@ def main() -> None:
     select_args(co)
     co.add_argument("--bg", choices=("transparent", "white", "black", "grey"), default="transparent")
     co.add_argument("--out")
+    tx = sub.add_parser("add-text", help="เขียนข้อความบนภาพด้วยแบบสำเร็จ (ดูแบบทั้งหมด: text-templates)")
+    tx.add_argument("--image", required=True, help="ไฟล์ภาพ หรือชื่อภาพในแกลเลอรี (ภาพเดิมไม่ถูกแก้)")
+    tx.add_argument("--template", required=True)
+    tx.add_argument("--title", required=True, help="ข้อความหลัก · \\n ขึ้นบรรทัดใหม่ · *คำ* ได้สีเน้น")
+    for name in ("subtitle", "label", "detail"):
+        tx.add_argument(f"--{name}")
+    tx.add_argument("--point", action="append", help="รายการหนึ่งข้อ (ใส่ซ้ำได้)")
+    tx.add_argument("--position", help="ไม่ใส่ = โปรแกรมเลือกที่ที่ไม่บังคนหรือวัตถุหลัก")
+    tx.add_argument("--color", help="สีเน้น: ชื่อสี หรือ #RRGGBB")
+    tx.add_argument("--by-user", action="store_true", help="คนเลือกข้อความเองและเห็นผลแล้ว: ไม่บังคับให้ย่อ")
+    tx.add_argument("--preview", metavar="FILE.jpg", help="วาดตัวอย่างเล็กลงไฟล์นี้ ไม่เก็บเข้าแกลเลอรี (- = ใส่ภาพมาใน JSON)")
+    tx.add_argument("--out", help="คัดลอกผลลัพธ์ไปที่ path นี้")
+    de = sub.add_parser("design", help="วาดภาพจาก HTML/CSS ที่ออกแบบเองทั้งหมด (คู่มือ: text-templates --guide)")
+    de.add_argument("--html", help="ไฟล์ .html ของงานใหม่")
+    de.add_argument("--width", type=int)
+    de.add_argument("--height", type=int)
+    de.add_argument("--image", action="append", help="ภาพที่ใช้ในงาน เรียกในไฟล์ว่า image1, image2, ... (ไม่เกิน 4)")
+    de.add_argument("--change-of", help="แก้งานเดิม: ภาพที่ได้จาก design หรือ draft-... ที่ข้อความแจ้งไว้")
+    de.add_argument("--change", nargs=2, action="append", metavar=("OLD", "NEW"), help="เปลี่ยนข้อความในโค้ดเดิม (ใส่ซ้ำได้)")
+    de.add_argument("--out", help="คัดลอกผลลัพธ์ไปที่ path นี้")
+    tt = sub.add_parser("text-templates", help="แบบข้อความทั้งหมด")
+    tt.add_argument("--guide", action="store_true", help="คำอธิบายสำหรับ agent รวมคู่มือ design และคำแนะนำฟอนต์")
     wt = sub.add_parser("wait", help="รองานจนเสร็จหรือครบเวลา")
     wt.add_argument("id")
     wt.add_argument("--timeout", type=int, default=100)
@@ -561,6 +646,14 @@ def main() -> None:
         result = stop_program()
     elif args.cmd in ("grid", "segment", "remove", "cutout", "wait"):
         result = {"grid": grid_command, "segment": segment_command, "remove": remove_command, "cutout": cutout_command, "wait": wait_command}[args.cmd](args)
+    elif args.cmd == "add-text":
+        result = add_text_command(args)
+    elif args.cmd == "design":
+        result = design_command(args)
+    elif args.cmd == "text-templates":
+        use_venv()
+        import picture_text
+        result = picture_text.guide() if args.guide else picture_text.templates()
     elif args.cmd in ("gen", "edit", "ref"):
         result = submit(args, {"gen": "generate", "edit": "edit", "ref": "reference"}[args.cmd])
     else:

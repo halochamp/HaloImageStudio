@@ -12,6 +12,8 @@ Everything runs on your Mac: no remote image API, no account.
 - **Create** from a prompt, with 13 tone cards (photo, portrait, golden hour, cinematic, film, B&W, neon, anime, watercolour, oil, product, pastel, dark), 8 ratios, 4 sizes (256-1024 px), up to 8 pictures per order.
 - **Edit** a picture with an instruction: free edit, remove an object, replace, face, outfit, background, outpaint, restyle.
 - **Click to select** (SAM 2.1 Tiny): click an object to get a mask, then remove it (the validated "box + 8 % margin" recipe) or cut it out in seconds without any AI repaint.
+- **Words on a picture**: nine ready templates (cover, video thumbnail, poster, quote, promotion, list, caption band, greeting card, meme) with a live preview; the program places the words away from faces and main objects, in Thai and English fonts that come with it. Takes about 2 seconds and uses no AI model.
+- **Free design** for agents: write HTML and CSS, get a PNG (infographic, menu, invitation, table). Small slips in the code are repaired; text that is cut off or overlaps is reported with its place, and a correction sends only the changed words.
 - **Reference** mode: up to 4 pictures plus a prompt ("the person in image 1 wearing the jacket from image 2").
 - **See it being drawn**: after every step the page shows the picture as it looks so far, for new pictures, edits, removals and references. The first steps are blurred; it takes no measurable extra time and no extra model.
 - **Low memory**: every job runs through `lowram.py`: about 6.4 GiB at 1024 px for a new picture and about 14.9 GiB for an edit (stock mflux needs about 36 GiB). One job at a time, the model leaves RAM after each picture.
@@ -20,6 +22,8 @@ Everything runs on your Mac: no remote image API, no account.
 - Bring your own **LoRAs**: drop `*.safetensors` into `~/Models/ImageStudio/loras` and they appear in the page and `imagestudio.py loras`. None is bundled.
 
 ![HaloImageStudio, edit mode](docs/images/edit.png)
+
+![HaloImageStudio, words on a picture](docs/images/text.png)
 
 ![HaloImageStudio, the Models window](docs/images/models.png)
 
@@ -51,6 +55,9 @@ Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (defau
 .venv/bin/python imagestudio.py segment --image photo.png --object "0.5,0.4"   # click-select: mask + green overlay
 .venv/bin/python imagestudio.py remove  --image photo.png --object "0.5,0.4" --name "the man" --dry-run
 .venv/bin/python imagestudio.py cutout  --image photo.png --object "0.5,0.4" --bg transparent
+.venv/bin/python imagestudio.py text-templates                                 # the nine templates and their fields (--guide: the guide for agents)
+.venv/bin/python imagestudio.py add-text --image photo.png --template cover --title "Weekend *by the sea*" --subtitle "one day, one bag"
+.venv/bin/python imagestudio.py design  --html menu.html --width 1080 --height 1350 --image photo.png --out menu.png
 .venv/bin/python imagestudio.py stop                                           # closes the program and returns all RAM
 ```
 

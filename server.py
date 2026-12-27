@@ -10,6 +10,7 @@ each image). Binds to 127.0.0.1 only.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import os
@@ -195,6 +196,27 @@ def resolve_ref(ref: str) -> Path:
     if path.suffix.lower() in IMAGE_SUFFIXES and path.is_file():
         return path
     raise ValueError(f"ไม่พบภาพอ้างอิง: {ref[:40]}")
+
+
+TEXT_UPLOAD = re.compile(r"text-[0-9a-f]{16}\.(png|jpg|webp)")
+
+
+def text_picture(ref: str) -> Path:
+    """The picture below the words: a gallery name, `upload:<name>` of an earlier one, or a data URL. An uploaded picture is kept under
+    the hash of its content (the page sends it with every preview, and the words can still be changed later)."""
+    match = DATA_URL.match(ref)
+    if match:
+        data = base64.b64decode(match.group(2))
+        path = UPLOADS / f"text-{hashlib.sha256(data).hexdigest()[:16]}.{'jpg' if match.group(1) == 'jpeg' else match.group(1)}"
+        if not path.is_file():
+            path.write_bytes(data)
+        return path
+    name = ref.removeprefix("upload:")
+    if name != ref:
+        if TEXT_UPLOAD.fullmatch(name) and (UPLOADS / name).is_file():
+            return UPLOADS / name
+        raise ValueError("ไม่พบภาพต้นฉบับแล้ว")
+    return resolve_ref(ref)
 
 
 def clean_mask(mask, min_frac: float = 0.001):
@@ -655,6 +677,7 @@ def gallery() -> list[dict]:
             meta = json.loads(path.with_suffix(".json").read_text())
         except (OSError, ValueError):
             pass
+        meta.pop("design", None)   # the HTML of a design: long, and the page does not need it
         items.append({"name": path.name, **meta})
     return items
 
@@ -722,6 +745,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, preview_path(job["id"]).read_bytes(), "image/jpeg") if job else self.json({}, 404)
             except OSError:   # finished meanwhile
                 return self.json({}, 404)
+        if path == "/api/text/templates":
+            import picture_text
+            return self.json(picture_text.templates())
+        if path == "/text_panel.js":
+            return self.reply(200, (ROOT / "text_panel.js").read_bytes(), "text/javascript; charset=utf-8")
+        if path.startswith("/uploads/") and TEXT_UPLOAD.fullmatch(Path(path).name) and (UPLOADS / Path(path).name).is_file():
+            file = UPLOADS / Path(path).name
+            return self.reply(200, file.read_bytes(), "image/" + {".jpg": "jpeg"}.get(file.suffix, file.suffix[1:]))
         if path.startswith("/template_previews/"):   # the sample picture on each tone card (made with the program itself, docs/NOTES.md section 20)
             file = ROOT / "template_previews" / Path(path).name
             if file.suffix == ".jpg" and file.is_file():
@@ -830,6 +861,18 @@ class Handler(BaseHTTPRequestHandler):
                 ids.append(job_id)
             prune_jobs()
             return self.json({"id": ids[0], "ids": ids})
+        if path == "/api/text":   # words over a picture; the person chose everything on the page and sees the result
+            import picture_text
+            words, points = body.get("words"), body.get("points") or []
+            if not isinstance(words, dict) or not isinstance(points, list):
+                raise BadRequest("words ต้องเป็น object และ points ต้องเป็น list")
+            try:
+                picture = text_picture(str(body.get("ref") or ""))
+            except ValueError as exc:
+                raise BadRequest(str(exc)) from None
+            result = picture_text.add_text(str(picture), str(body.get("template") or ""), words, points, str(body.get("position") or ""),
+                                           str(body.get("color") or ""), by_user=True, preview=bool(body.get("preview")))
+            return self.json(result, 400 if result["status"] == "error" else 200)
         if path == "/api/mask/preview":
             try:
                 grow = max(0, min(400, int(body.get("grow") or 0)))

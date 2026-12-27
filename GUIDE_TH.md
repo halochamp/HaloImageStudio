@@ -34,12 +34,17 @@
 
 **ใช้ภาพอ้างอิง** — ใส่ภาพได้สูงสุด 4 รูป แล้วอธิบายว่าจะให้เอาอะไรจากภาพไหน
 
+**ใส่ข้อความบนภาพ** — กด **ใส่ข้อความ** ใต้ภาพผลลัพธ์, **ข้อความ** ใต้ภาพในแกลเลอรี หรือ **ใส่ข้อความบนภาพจากเครื่อง** เลือกแบบ (ปก ปกวิดีโอ โปสเตอร์ คำคม โฆษณา สรุปเป็นข้อ แถบใต้ภาพ การ์ดอวยพร มีม) พิมพ์คำ แล้วเห็นตัวอย่างทันที ใส่ `*ดอกจัน*` คร่อมคำที่อยากให้เป็นสีเน้น โปรแกรมเลือกที่วางที่ไม่บังหน้าคนให้ หรือเลือกตำแหน่งเองก็ได้ ภาพเดิมไม่ถูกแก้ และกลับมา **แก้ข้อความ** ได้ภายหลัง ใช้เวลาราว 2 วินาที ไม่ใช้โมเดล AI
+
 ## สั่งงานจาก Terminal หรือจาก AI agent
 
 ```bash
 .venv/bin/python imagestudio.py gen "แมวสีส้มนั่งริมหน้าต่าง แสงยามเช้า" --ratio 16:9 --tier 512
 .venv/bin/python imagestudio.py edit "เปลี่ยนเสื้อเป็นสีแดง" --image photo.png --no-wait
 .venv/bin/python imagestudio.py wait <id>      # รอผล ครั้งละไม่เกิน 100 วินาที
+.venv/bin/python imagestudio.py text-templates --guide   # คู่มือแบบข้อความ ฟอนต์ และการออกแบบเอง สำหรับ agent
+.venv/bin/python imagestudio.py add-text --image photo.png --template cover --title "ทริปทะเล *ใกล้กรุง*"
+.venv/bin/python imagestudio.py design --html menu.html --width 1080 --height 1350 --out menu.png
 .venv/bin/python imagestudio.py stop           # ปิดโปรแกรมและคืน RAM
 ```
 

@@ -4,3 +4,7 @@ mflux==0.24.0
 # torchvision is only needed by the click-to-select tool (SAM 2.1 Tiny via transformers); without it the page still works,
 # the "คลิกเลือก" tool just reports this missing package.
 torchvision==0.29.2
+# Words over pictures and free designs (picture_text.py): also run  .venv/bin/python -m playwright install --only-shell chromium
+playwright==1.60.0
+# Apple Vision: finds the faces and main objects that the words should not hide
+pyobjc-framework-Vision==12.1
