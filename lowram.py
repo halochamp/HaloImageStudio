@@ -22,7 +22,8 @@ edit measurably (mean diff 3.9/255 against 1.1 for everything else together).
 
 Environment (for experiments): LOWRAM_TILE (decode tile px, default 512), LOWRAM_ENCODE_TILE
 (reference encode tile px; 0 = one pass, default), LOWRAM_CACHE_GB (MLX cache cap), LOWRAM_OFF=1
-runs the stock CLI untouched. A final ``[lowram]`` line reports the job's real footprint.
+runs the stock CLI untouched. STEP_PREVIEW=<file.jpg> writes the picture as it looks after every step there (step_preview.py).
+A final ``[lowram]`` line reports the job's real footprint.
 """
 
 from __future__ import annotations
@@ -113,6 +114,22 @@ def _patch_edit() -> None:
     edit.__init__ = init
 
 
+def _patch_preview(kind: str, path: str) -> None:
+    from step_preview import StepPreview
+
+    if kind == "generate":
+        from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21 as model
+    else:
+        from mflux.models.qwen21.variants.edit.qwen_image_21_edit import QwenImage21Edit as model
+    original_init = model.__init__
+
+    def init(self, *args, **kwargs):
+        original_init(self, *args, **kwargs)
+        self.callbacks.register(StepPreview(path))
+
+    model.__init__ = init
+
+
 def _with_flags(kind: str, argv: list[str]) -> list[str]:
     extra: list[str] = []
     if "--low-ram" not in argv:
@@ -136,6 +153,8 @@ def main() -> int:
     if os.environ.get("LOWRAM_OFF") != "1":
         (_patch_generate if kind == "generate" else _patch_edit)()
         rest = _with_flags(kind, rest)
+    if os.environ.get("STEP_PREVIEW"):
+        _patch_preview(kind, os.environ["STEP_PREVIEW"])
     peak = _start_footprint_monitor()
 
     def report() -> None:

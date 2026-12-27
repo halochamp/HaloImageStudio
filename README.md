@@ -13,6 +13,7 @@ Everything runs on your Mac: no remote image API, no account.
 - **Edit** a picture with an instruction: free edit, remove an object, replace, face, outfit, background, outpaint, restyle.
 - **Click to select** (SAM 2.1 Tiny): click an object to get a mask, then remove it (the validated "box + 8 % margin" recipe) or cut it out in seconds without any AI repaint.
 - **Reference** mode: up to 4 pictures plus a prompt ("the person in image 1 wearing the jacket from image 2").
+- **See it being drawn**: after every step the page shows the picture as it looks so far, for new pictures, edits, removals and references. The first steps are blurred; it takes no measurable extra time and no extra model.
 - **Low memory**: every job runs through `lowram.py`: about 6.4 GiB at 1024 px for a new picture and about 14.9 GiB for an edit (stock mflux needs about 36 GiB). One job at a time, the model leaves RAM after each picture.
 - **Models window**: download, pause and delete models (to the Trash) with buttons on the page, with size, RAM and licence of each; a download goes on where it stopped and every big file is checked.
 - **Agent-friendly CLI**: every command prints one JSON object and failures carry a `hint`.

@@ -131,7 +131,17 @@ class BadRequest(Exception):
 
 def public_job(job: dict) -> dict:
     """A job as the API shows it. dict(job) copies in one C call, so the worker thread adding keys cannot break the iteration."""
-    return {k: v for k, v in dict(job).items() if k not in ("refs", "mask")}
+    shown = {k: v for k, v in dict(job).items() if k not in ("refs", "mask")}
+    if shown["status"] == "running":
+        try:   # the picture after the step just done (lowram.py writes it); the time in the address makes a browser load each new one
+            shown["preview"] = f"/api/preview/{shown['id']}?t={preview_path(shown['id']).stat().st_mtime_ns}"
+        except OSError:
+            pass
+    return shown
+
+
+def preview_path(job_id: str) -> Path:
+    return UPLOADS / f"preview-{job_id}.jpg"
 
 
 def is_busy() -> bool:
@@ -570,7 +580,7 @@ def run_job(job_id: str) -> None:
         cmd = build_command(job, model_refs, output, model_mask)
         job["command"] = " ".join(cmd[:1] + cmd[1:3])
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
-                                cwd=str(ROOT))
+                                cwd=str(ROOT), env={**os.environ, "STEP_PREVIEW": str(preview_path(job_id))})
         procs[job_id] = proc
         if job["status"] == "cancelled":   # the cancel arrived between the check above and the process existing
             proc.terminate()
@@ -603,6 +613,7 @@ def run_job(job_id: str) -> None:
             job.update(status="error", error=str(exc))
     finally:
         procs.pop(job_id, None)
+        temps += [preview_path(job_id), preview_path(job_id).with_suffix(".part")]
         if job["status"] == "cancelled" and output is not None:
             output.unlink(missing_ok=True)   # a render that finished after the cancel would otherwise sit in the gallery without a sidecar
         drop_temp(temps)
@@ -705,6 +716,12 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/job/"):
             job = jobs.get(path.rsplit("/", 1)[1])
             return self.json(public_job(job)) if job else self.json({}, 404)
+        if path.startswith("/api/preview/"):
+            job = jobs.get(path.rsplit("/", 1)[1])
+            try:
+                return self.reply(200, preview_path(job["id"]).read_bytes(), "image/jpeg") if job else self.json({}, 404)
+            except OSError:   # finished meanwhile
+                return self.json({}, 404)
         if path.startswith("/template_previews/"):   # the sample picture on each tone card (made with the program itself, docs/NOTES.md section 20)
             file = ROOT / "template_previews" / Path(path).name
             if file.suffix == ".jpg" and file.is_file():

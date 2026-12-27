@@ -90,6 +90,7 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
 .batch{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .batch .b{width:88px;height:88px;border-radius:9px;border:2px solid transparent;background:var(--soft);display:grid;place-items:center;font-size:12px;color:var(--mute);overflow:hidden;cursor:pointer;padding:0}
 .batch .b img{width:100%;height:100%;object-fit:cover}
+.batch .b.drawing{cursor:default;opacity:.7}
 .batch .b.on{border-color:var(--accent)}
 .statuscard{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:12px 16px}
 .statuscard .meta{margin:0}
@@ -289,6 +290,7 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
     <section class="card stage" id="stage">
       <div class="empty" id="empty">ผลลัพธ์จะแสดงที่นี่</div>
       <img id="out" hidden alt="ผลลัพธ์" title="คลิกเพื่อขยาย / zoom">
+      <img id="live" hidden alt="ภาพตัวอย่างระหว่างสร้าง">
       <div class="actions" id="outActions" hidden>
         <button class="btn" id="zoomBtn">ขยาย / zoom</button>
         <button class="btn" id="useEdit">แก้ภาพนี้ต่อ</button>
@@ -838,14 +840,24 @@ async function go() {
   startTracking(r.ids);
 }
 function startTracking(ids) {
-  st.jobs = ids; st.batch = []; st.batchShown = false; st.t0 = Date.now();
+  st.jobs = ids; st.batch = []; st.batchShown = false; st.liveOff = false; st.t0 = Date.now();
   $('go').disabled = true; $('cancel').hidden = false; $('barwrap').hidden = false;
   $('bar').style.width = '0'; $('jobRows').hidden = true;   // the picture on show stays until a new result replaces it
   clearInterval(st.timer); st.timer = setInterval(poll, 1500); poll();
 }
 const finished = j => ['done', 'error', 'cancelled'].includes(j.status);
 st.pollFails = 0;
+// The picture as it looks after the step just done, until the first picture of the order is finished; null brings the last result back.
+// Someone who opens another picture meanwhile keeps it.
+function showLive(src) {
+  if (st.liveOff) src = null;
+  if (src === (st.live || null)) return;
+  st.live = src; $('live').hidden = !src;
+  if (src) { $('live').src = src; $('empty').hidden = $('out').hidden = $('outActions').hidden = true; }
+  else { $('empty').hidden = !!st.shown; $('out').hidden = $('outActions').hidden = !st.shown; }
+}
 function stopTracking(message) {
+  showLive(null);
   clearInterval(st.timer); st.timer = null; $('cancel').hidden = true; $('barwrap').hidden = true;
   if (!st.shown) $('empty').hidden = false;
   showErr(message); refresh();
@@ -868,7 +880,8 @@ async function poll() {
   }
   st.batch = js; renderBatch(); renderJobRows(js);
   const first = js.find(j => j.status === 'done');
-  if (first && !st.batchShown) { st.batchShown = true; show(first.result); }
+  if (first && !st.batchShown) { st.batchShown = true; showLive(null); show(first.result); }
+  if (!st.batchShown) showLive((cur >= 0 && js[cur].preview) || (cur >= 0 && st.live) || null);
   if (cur >= 0) return;
   clearInterval(st.timer); st.timer = null; $('cancel').hidden = true; $('barwrap').hidden = true;
   const ok = js.filter(j => j.status === 'done'), bad = js.find(j => j.status === 'error');
@@ -879,12 +892,15 @@ async function poll() {
 }
 const doneNames = () => st.batch.filter(j => j.status === 'done').map(j => j.result);
 function renderBatch() {   // only finished pictures to choose from; how each order is doing is in the status card (renderJobRows)
-  const done = st.batch.filter(j => j.status === 'done');
-  $('batch').hidden = done.length < 2;
+  const done = st.batch.filter(j => j.status === 'done'), drawing = done.length ? st.batch.filter(j => j.preview) : [];
+  $('batch').hidden = done.length + drawing.length < 2;
   $('batch').replaceChildren(...done.map(j => {
     const b = document.createElement('button'); b.className = 'b' + (j.result === st.shown ? ' on' : '');
     const im = document.createElement('img'); im.src = '/outputs/' + j.result; im.alt = ''; b.append(im); b.onclick = () => show(j.result);
     return b;
+  }), ...drawing.map(j => {   // the next picture of the order, as far as it is drawn
+    const b = document.createElement('div'); b.className = 'b drawing'; b.title = 'กำลังสร้าง';
+    b.append(Object.assign(document.createElement('img'), {src: j.preview, alt: 'กำลังสร้าง'})); return b;
   }));
   if (!$('viewer').hidden) viewNav();
 }
@@ -894,6 +910,7 @@ function renderJobRows(js) {
   $('jobRows').replaceChildren(...js.map((j, i) => Object.assign(document.createElement('span'), {className: j.status, textContent: `ภาพ ${i + 1}: ${JOB_LABEL(j)}`})));
 }
 function show(name) {
+  st.liveOff = true; st.live = null; $('live').hidden = true;
   st.shown = name; renderBatch(); $('empty').hidden = true; $('out').hidden = false; $('out').src = '/outputs/' + name;
   $('outActions').hidden = false; $('dl').href = '/outputs/' + name; $('dl').download = name;
 }

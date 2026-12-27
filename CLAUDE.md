@@ -43,6 +43,7 @@ The server never refuses a job on memory grounds; a job that runs out of memory 
 
 - `server.py` HTTP API + job queue (one mflux subprocess per job) · `index.html`, `templates.json` web UI and tone templates
 - `imagestudio.py` the CLI · `start.sh` launcher · `lowram.py` the launcher every job goes through
+- `step_preview.py` + `latent_preview.npy` the picture as it looks after each step (`uploads/preview-<job>.jpg`, `preview` in `/api/job`, removed at the end); the same two files are in MCP-ImageGen: change both
 - `add_mflux_metadata.py` converts the mlx-community 4-bit download into the layout mflux loads (`--keep-vision` = the editing layout)
 - `model_manager.py` downloads and deletes models (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
   `model_list.py` what this studio offers · `weights/manifest_*.txt` `repo@revision|path|size|sha256|place` · state and logs in `model_state/` (git-ignored)
