@@ -200,7 +200,7 @@ check(Path(gen_cmd[1]).is_file(), "M1 the launcher file is missing")
 server.runner_command = lambda edit: [str(BIN / ("mflux-generate-qwen-2.1-edit" if edit else "mflux-generate-qwen-2.1"))]
 check(not any(hasattr(server, n) for n in ("ram_gate", "vlm_gate", "VLM_UP_MSG", "MAX_REFS_UNDER_10GIB")), "M2 a memory gate is back in the server")
 LOG.write_text(""); os.environ["FAKE_SLEEP"] = "0.2"
-check(server.MAX_REFERENCES == 4 and server.REFERENCE_PX == 512, "M2 the reference policy is 4 pictures read at 512 px")
+check(server.MAX_REFERENCES == 4 and server.REFERENCE_PX["standard"] == 512, "M2 the reference policy is 4 pictures read at 512 px")
 for n_refs in (0, 1, 2, 4):
     body = {"mode": "reference" if n_refs else "generate", "prompt": "x", "seed": 3}
     if n_refs: body["refs"] = [data_url() for _ in range(n_refs)]
@@ -350,10 +350,81 @@ check(j["status"] == "done" and area(seen[0]["refs"][0]) <= 1.02 * 1024 ** 2, f"
 check(server.MAX_BODY >= 512 * 1024 * 1024 and not hasattr(server, "MAX_REF_BYTES"), "M9 no small upload cap")
 seen.clear(); j, size = finished({"mode": "edit", "prompt": "x", "refs": [data_url(3000, 2000)], "width": 1184, "height": 672})
 check(area(seen[0]["refs"][0]) <= 1.02 * 1024 ** 2 and size == (1, 1), f"M9 an edit with its own size is shrunk too but not resized back: {seen[0]} {size}")
-seen.clear(); j, size = finished({"mode": "reference", "prompt": "x", "width": 512, "height": 512, "refs": [data_url(2000, 1500), data_url(2000, 1500), data_url(300, 300), data_url(4000, 1000)]})
+seen.clear(); j, size = finished({"mode": "reference", "prompt": "x", "quality": "standard", "width": 512, "height": 512, "refs": [data_url(2000, 1500), data_url(2000, 1500), data_url(300, 300), data_url(4000, 1000)]})
 sizes = seen[0]["refs"]
 check(j["status"] == "done" and all(area(s) <= 1.1 * 512 ** 2 for s in sizes[:2] + sizes[3:]) and sizes[2] == (300, 300), f"M9 reference pictures at most 512^2, small ones untouched: {sizes} {j.get('error')}")
 check(len(list(UP.iterdir())) == 0, f"M9 the shrunk copies must be cleaned up: {[p.name for p in UP.iterdir()]}")
+server.build_command = _real_build
+
+# Q1 which quality an order gets: quick unless it needs the full model; what cannot go together is refused with the way out
+QUICK = TMP / "quick.safetensors"
+with QUICK.open("wb") as f: f.truncate(server.QUICK_LORA_BYTES)
+server.QUICK_LORA = QUICK
+def quality_of(**body):
+    status, r = call("/api/generate", {"mode": "generate", "prompt": "x", "ratio": "1:1", **body})
+    if status == 200: wait_job(r["id"])
+    return r["quality"] if status == 200 else r["error"]
+check(quality_of() == "quick", f"Q1 nothing asked: {quality_of()}")
+for given in ({"lora": "f23gg"}, {"steps": 30}, {"guidance": 4}, {"negative": "fog"}, {"negative": " "}, {"step_cache": 0.25}):
+    check(quality_of(**given) == "standard", f"Q1 {given} needs the full model: {quality_of(**given)}")
+    check("standard" in quality_of(quality="quick", **given), f"Q1 quick with {given} must be refused: {quality_of(quality='quick', **given)}")
+check(quality_of(steps=None, guidance=None, negative="", lora="", step_cache=0) == "quick", "Q1 empty fields (what the CLI sends) are not a wish")
+check(quality_of(mode="edit", refs=[data_url()], mask=mask_url()) == "standard" and quality_of(mode="edit", refs=[data_url()], mask=mask_url(), quality="quick") == "quick", "Q1 a mask starts at standard, quick can be asked for")
+check(quality_of(quality="high") == "high" and "quality" in quality_of(quality="best"), "Q1 high / unknown")
+QUICK.unlink()
+check(quality_of() == "standard", "Q1 without the add-on an order runs at standard")
+check("67 MB" in quality_of(quality="quick"), f"Q1 quick without the add-on must say what to download: {quality_of(quality='quick')}")
+_, state = call("/api/state"); check(state["quick_ready"] is False, "Q1 the page must know that the add-on is missing")
+with QUICK.open("wb") as f: f.truncate(server.QUICK_LORA_BYTES)
+
+# Q2 the commands: quick brings no steps, CFG, negative or other LoRA; high is large and has no K/V cache
+def value(cmd, flag): return cmd[cmd.index(flag) + 1] if flag in cmd else None
+c = cmd_for({"mode": "generate", "quality": "quick", "steps": None, "guidance": None, "negative": "", "width": 512, "height": 512}, [])
+check(value(c, "--quick-lora") == str(QUICK) and not {"--steps", "--guidance", "--negative-prompt", "--lora", "--step-cache-ratio"} & set(c), f"Q2 quick: {c}")
+for q, px in (("quick", "768"), ("high", "1024")):
+    c = cmd_for({"mode": "reference", "quality": q, "width": 1024, "height": 1024}, [pic, pic])
+    check(value(c, "--output-resolution") == px and "--no-use-kv-cache" in c, f"Q2 {q} references: {c}")
+large = TMP / "large.png"; Image.fromarray(np.full((2000, 3000, 3), 90, "uint8")).save(large)
+c = cmd_for({"mode": "edit", "quality": "high"}, [large])
+check(int(value(c, "--width")) * int(value(c, "--height")) > 1.6e6 and value(c, "--output-resolution") == str(server.HIGH_PX), f"Q2 a high edit works larger: {c}")
+for q in ("quick", "standard"):   # 1184 x 896 is a little over 1024 x 1024: read at the high size it took 11 GiB instead of 9, with the K/V cache 18
+    check("--output-resolution" not in cmd_for({"mode": "edit", "quality": q}, [large]), f"Q2 the {q} edit of a large picture must be read at mflux's own 1024")
+check("--output-resolution" not in cmd_for({"mode": "edit", "quality": "high"}, [pic]), "Q2 a small picture stays at its size")
+_, r = call("/api/generate", {"prompt": "x", "ratio": "16:9", "tier": 512, "quality": "high"}); p = server.jobs[r["id"]]["params"]; wait_job(r["id"])
+check(p["width"] * p["height"] > 1.6e6 and p["width"] % 32 == 0, f"Q2 high has its own size: {p['width']}x{p['height']}")
+
+# Q3 "continue in detail": prompt, seed and LoRA come from the picture; pictures without a description are refused before anything is queued
+def gallery_picture(name, meta, size=(640, 360)):
+    Image.fromarray(np.random.default_rng(len(name)).integers(0, 255, (size[1], size[0], 3), dtype="uint8")).save(OUT / name)
+    if meta is not None: (OUT / name).with_suffix(".json").write_text(json.dumps(meta))
+gallery_picture("a.png", {"prompt": "a red boat", "mode": "generate", "seed": 5, "quality": "quick", "negative": ""})
+gallery_picture("bb.png", {"prompt": "make it blue", "mode": "edit", "seed": 5})
+gallery_picture("ccc.png", {"prompt": "HELLO", "mode": "text", "text": {"template": "cover"}})
+gallery_picture("dddd.png", None)
+seen.clear(); server.build_command = lambda job, refs, output, mask=None: (seen.append((dict(job["params"]), [server.original_dims(x) for x in refs], _real_build(job, refs, output, mask))), seen[-1][2])[1]
+status, r = call("/api/continue", {"refs": ["a.png"]}); j = wait_job(r.get("id", ""))
+check(status == 200 and j["status"] == "done", f"Q3 continue: {status} {r} {j.get('error')}")
+params, given, c = seen[0]
+check((params["prompt"], params["seed"], params["quality"]) == ("a red boat", 5, "high") and given == [(params["width"], params["height"])] and abs(params["width"] / params["height"] - 16 / 9) < 0.03,
+      f"Q3 what the picture brings, and its size: {params} {given}")
+check(value(c, "--start-step") == "19" and "--continue-from" in c and "--image-paths" not in c and value(c, "--guidance") == "3.0", f"Q3 command: {c}")
+meta = server.sidecar(j["result"]); check(meta["mode"] == "continue" and meta["quality"] == "high" and meta["edit_of"] == ["a.png"], f"Q3 sidecar: {meta}")
+check(not list(UP.iterdir()), f"Q3 left files in uploads/: {[x.name for x in UP.iterdir()]}")
+copy = "data:image/png;base64," + base64.b64encode((OUT / "a.png").read_bytes()).decode()
+status, r = call("/api/continue", {"refs": [copy], "seed": 9}); wait_job(r.get("id", ""))
+check(status == 200 and (seen[-1][0]["prompt"], seen[-1][0]["seed"]) == ("a red boat", 9), f"Q3 a copy of a gallery picture is recognised: {status} {r}")
+before = len(server.jobs)
+for refs, extra, word in ((["bb.png"], {}, "บรรยาย"), (["ccc.png"], {}, "ข้อความ"), (["dddd.png"], {}, "บรรยาย"), (["a.png", "bb.png"], {}, "บรรยาย"), (["a.png", "a.png"], {"prompt": "x"}, "ทีละภาพ"),
+                          ([], {}, "1–8"), (["nope.png"], {}, "ไม่พบภาพ"), (["data:image/png;base64,AAAA"], {"prompt": "x"}, "อ่านภาพไม่ได้")):
+    status, r = call("/api/continue", {"refs": refs, **extra})
+    check(status == 400 and word in r.get("error", ""), f"Q3 {refs} {extra}: {status} {r}")
+check(len(server.jobs) == before, "Q3 a refused order must queue nothing")
+status, r = call("/api/continue", {"refs": ["bb.png"], "prompt": "a blue boat"}); wait_job(r.get("id", ""))
+check(status == 200 and seen[-1][0]["prompt"] == "a blue boat", f"Q3 a changed picture with its own description: {status} {r}")
+status, r = call("/api/continue", {"refs": ["a.png", "a.png"]}); [wait_job(i) for i in r.get("ids", [])]
+check(status == 200 and len(r["ids"]) == 2 and server.jobs[r["ids"][0]]["group"], f"Q3 several pictures: {status} {r}")
+_, state = call("/api/state"); marks = {g["name"]: g["continues"] for g in state["gallery"]}
+check(marks["a.png"] and not marks["bb.png"] and not marks["ccc.png"] and not marks[j["result"]], f"Q3 which pictures the page offers to continue: {marks}")
 server.build_command = _real_build
 
 httpd.shutdown(); shutil.rmtree(TMP, ignore_errors=True)

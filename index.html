@@ -245,8 +245,11 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
 
     <div class="step">
       <h3><b id="snum">4</b> ขนาดและคุณภาพ</h3>
+      <div class="seg" id="qualSeg"></div>
+      <div class="hint" id="qualHint" style="margin-bottom:12px"></div>
       <div class="ratios" id="ratios"></div>
       <div class="seg four" id="tiers"></div>
+      <div id="fullOnly">
       <div class="brush" style="margin-top:14px"><span>จำนวนสเต็ป</span><input type="range" id="stepsRange" min="4" max="60" value="25"><span class="badge" id="stepsVal">25</span><button class="btn" id="stepsReset" title="กลับเป็นค่าเริ่มต้น">ค่าเริ่มต้น</button></div>
       <div class="hint" id="stepsHint"></div>
       <div class="brush" style="margin-top:14px"><span>CFG</span><input type="range" id="guidRange" min="1" max="8" step="0.5" value="1"><span class="badge" id="guidVal">ปิด</span><button class="btn" id="guidReset" title="กลับเป็นค่าเริ่มต้น">ค่าเริ่มต้น</button></div>
@@ -258,19 +261,20 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
         <div class="hint" id="loraHint"></div>
         <div class="hint" id="loraNote"></div>
       </div>
+      </div>
       <div class="meta" id="sizeMeta"></div>
     </div>
 
     <details class="step">
       <summary>ตั้งค่าขั้นสูง</summary>
-      <label class="f" for="neg">สิ่งที่ไม่ต้องการในภาพ (negative prompt)</label>
+      <div id="negRow"><label class="f" for="neg">สิ่งที่ไม่ต้องการในภาพ (negative prompt)</label>
       <input type="text" id="neg">
-      <div class="hint">ว่าง = ใช้ค่าเริ่มต้น · พิมพ์ช่องว่าง 1 ตัวถ้าไม่ต้องการ negative เลย</div>
+      <div class="hint">ว่าง = ใช้ค่าเริ่มต้น · พิมพ์ช่องว่าง 1 ตัวถ้าไม่ต้องการ negative เลย</div></div>
       <div class="grid2">
         <div><label class="f" for="seed">Seed (ว่าง = สุ่ม)</label><input type="number" id="seed" min="0"></div>
       <div id="strWrap"><label class="f" for="strength">ความแรงการแก้ 0.1–1.0</label><input type="number" id="strength" min="0.1" max="1" step="0.05" placeholder="1.0"></div>
       </div>
-      <label class="f" style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="stepCache" style="width:auto"> เร่งความเร็วด้วย step cache (เร็วขึ้นราว 24%; ในการทดสอบ blind 6 กรณี ภาพนุ่มลงเล็กน้อย จึงปิดเป็นค่าเริ่มต้น)</label>
+      <label class="f" id="cacheRow" style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="stepCache" style="width:auto"> เร่งความเร็วด้วย step cache (เร็วขึ้นราว 24%; ในการทดสอบ blind 6 กรณี ภาพนุ่มลงเล็กน้อย จึงปิดเป็นค่าเริ่มต้น)</label>
     </details>
 
     <div class="resetrow"><span class="hint" id="savedInfo"></span><button class="btn" id="resetAll" type="button">รีเซ็ตเป็นค่าเริ่มต้น</button></div>
@@ -293,6 +297,8 @@ label.f{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
       <img id="live" hidden alt="ภาพตัวอย่างระหว่างสร้าง">
       <div class="actions" id="outActions" hidden>
         <button class="btn" id="zoomBtn">ขยาย / zoom</button>
+        <button class="btn" id="useHigh" hidden title="ภาพเดิม คนเดิม ท่าเดิม แต่ใหญ่ขึ้นและรายละเอียดคมขึ้น (ราว 1.5 นาที)">ทำภาพนี้ต่อแบบละเอียด</button>
+        <button class="btn" id="useHighAll" hidden></button>
         <button class="btn" id="useEdit">แก้ภาพนี้ต่อ</button>
         <button class="btn" id="useRef">ใช้เป็นภาพอ้างอิง</button>
         <button class="btn" id="useText">ใส่ข้อความ</button>
@@ -341,7 +347,7 @@ const MODES = {
   edit:      {title: 'บอกว่าจะแก้อะไร', go: 'แก้ไขภาพ', ph: '', hint: 'ภาพอื่นๆ จะคงเดิมให้มากที่สุด ใช้เวลาราว 3 นาทีต่อภาพ',
               maxImgs: 1, imgTitle: 'ภาพต้นฉบับที่จะแก้ (1 รูป)'},
   reference: {title: 'อธิบายภาพใหม่ที่ต้องการ', go: 'สร้างจากภาพอ้างอิง', ph: 'เช่น ให้คนในภาพที่ 1 ใส่ชุดจากภาพที่ 2 ยืนอยู่ที่ชายหาด',
-              hint: 'เรียกแต่ละรูปว่า "ภาพที่ 1, ภาพที่ 2 …" ตามลำดับที่แนบ', maxImgs: 4, imgTitle: 'ภาพอ้างอิง (สูงสุด 4 รูป · ย่อเหลือ 512 px ตอนประมวลผล)'}
+              hint: 'เรียกแต่ละรูปว่า "ภาพที่ 1, ภาพที่ 2 …" ตามลำดับที่แนบ · จะย้ายคนไปที่ใหม่ ให้บรรยายฉากใหม่ให้ครบ และบอกว่าของเดิมข้างหลังหายไป ไม่อย่างนั้นฉากเดิมจะติดมาด้วย', maxImgs: 4, imgTitle: 'ภาพอ้างอิง (สูงสุด 4 รูป · ย่อขนาดตอนประมวลผล)'}
 };
 // Edit types. build(text, auto) turns what the user typed into the instruction sent to the model.
 // These wordings are starting points; only "free" and a masked recolour have been tried on this Mac.
@@ -381,14 +387,20 @@ const STEP_SECONDS = {generate: 1.7 / (768 * 768), edit: 4.4 / (1024 * 1024)};
 const CFG_FACTOR = 2.2;
 const fmtSecs = s => s < 100 ? Math.round(s) + ' วินาที' : (s / 60).toFixed(1) + ' นาที';
 const effGuidance = () => +$('guidRange').value;
-function estimate(area, kind) { return 8 + $('stepsRange').value * area * STEP_SECONDS[kind] * (effGuidance() > 1 ? CFG_FACTOR : 1); }
+// quick: 4 steps without CFG; an edit there (and in high) has no K/V cache, so its steps are slower. high: about 1344 x 1344, whatever the buttons say
+const HIGH_PX = 1344, QUICK_STEPS = 4, NO_CACHE_FACTOR = 1.9;
+function estimate(area, kind) {
+  const q = quality(), slow = kind === 'edit' && q !== 'standard' ? NO_CACHE_FACTOR : 1;
+  if (q === 'quick') return 8 + QUICK_STEPS * area * STEP_SECONDS[kind] * slow;
+  return 8 + $('stepsRange').value * area * STEP_SECONDS[kind] * (effGuidance() > 1 ? CFG_FACTOR : 1) * slow;
+}
 
 const st = {mode: 'generate', tpl: null, ratio: '1:1', tier: 768, refs: [], jobs: [], batch: [], count: 1, maskMode: 'none',
-            preset: 'free', growTouched: false, shapeTouched: false, effTimer: null, defaults: {lora: '', steps: 25, guidance: 3, tier: 1024, negative: '', step_cache: 0}, stepsTouched: false, guidTouched: false, timer: null, state: {}, loras: {}, shown: null, batchShown: false, t0: 0, tasks: []};
+            preset: 'free', growTouched: false, shapeTouched: false, effTimer: null, defaults: {quality: 'quick', lora: '', steps: 25, guidance: 3, tier: 1024, negative: '', step_cache: 0}, stepsTouched: false, guidTouched: false, timer: null, state: {}, loras: {}, shown: null, batchShown: false, t0: 0, tasks: []};
 const store = {get(k, d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} }};
 // Settings the user changes are kept in the browser and win over defaults.json; "reset" forgets them all.
 const saved = (() => { try { return JSON.parse(store.get('saved', '{}')) || {}; } catch { return {}; } })();
-const SAVED_LABELS = {stepcache: 'step cache', steps: 'สเต็ป', guidance: 'CFG', lora: 'LoRA', lscale: 'น้ำหนัก LoRA', grow: 'ขยายขอบมาสก์', shape: 'รูปทรงพื้นที่', seglevel: 'ขนาดที่เลือกต่อการคลิก', tier: 'ขนาด', ratio: 'อัตราส่วน', count: 'จำนวนภาพ', negative: 'negative', strength: 'ความแรงการแก้'};
+const SAVED_LABELS = {quality: 'คุณภาพ', quality_mask: 'คุณภาพ (แก้เฉพาะบริเวณ)', stepcache: 'step cache', steps: 'สเต็ป', guidance: 'CFG', lora: 'LoRA', lscale: 'น้ำหนัก LoRA', grow: 'ขยายขอบมาสก์', shape: 'รูปทรงพื้นที่', seglevel: 'ขนาดที่เลือกต่อการคลิก', tier: 'ขนาด', ratio: 'อัตราส่วน', count: 'จำนวนภาพ', negative: 'negative', strength: 'ความแรงการแก้'};
 function keep(key, value) { saved[key] = value; store.set('saved', JSON.stringify(saved)); renderSavedInfo(); }
 function forget(key) { delete saved[key]; store.set('saved', JSON.stringify(saved)); renderSavedInfo(); }
 function renderSavedInfo() {
@@ -412,7 +424,33 @@ function resetAll() {
 }
 const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
 
-function dims(tier = st.tier) {   // multiples of 32, area ≈ tier²
+// ---------------- quality ----------------
+const QUALITIES = {
+  quick: ['เร็ว', '4 สเต็ป', 'วาด 4 สเต็ปด้วยไฟล์เสริม Lightning ได้ภาพคมในราวครึ่งนาที · ชอบภาพไหนกด "ทำภาพนี้ต่อแบบละเอียด" ใต้ภาพได้ · สเต็ป, CFG, LoRA และ negative ใช้ได้ในอีกสองแบบ'],
+  standard: ['มาตรฐาน', 'โมเดลเต็ม', 'โมเดลเต็ม ปรับสเต็ป, CFG และ LoRA ได้'],
+  high: ['ละเอียด', `~${HIGH_PX} px`, 'โมเดลเต็มที่ขนาดใหญ่สุด ช้าที่สุด เหมาะกับภาพที่จะใช้จริง'],
+};
+const maskJob = () => maskActive() || (st.mode === 'edit' && !!preset().auto);
+const qualityKey = () => maskJob() ? 'quality_mask' : 'quality';   // two memories: a region is repainted with the full model unless the user says otherwise
+function usualQuality() {   // the server decides the same way when nothing is asked (choose_quality)
+  const own = $('lora').value || ['steps', 'guidance'].some(k => k in saved) || $('neg').value || $('stepCache').checked;
+  const usual = st.defaults.quality;
+  return usual === 'quick' && (own || maskJob() || st.state.quick_ready === false) ? 'standard' : usual;
+}
+function quality() { const own = saved[qualityKey()]; return own in QUALITIES && !(own === 'quick' && st.state.quick_ready === false) ? own : usualQuality(); }
+function renderQuality() {
+  const now = quality(), missing = st.state.quick_ready === false;
+  $('qualSeg').replaceChildren(...Object.entries(QUALITIES).map(([id, [name, sub]]) => {
+    const b = document.createElement('button'); b.dataset.q = id; b.setAttribute('aria-pressed', id === now); b.disabled = id === 'quick' && missing;
+    b.append(name, Object.assign(document.createElement('small'), {textContent: b.disabled ? 'ยังไม่ได้โหลดไฟล์เสริม' : sub}));
+    b.onclick = () => { keep(qualityKey(), id); renderSize(); }; return b;
+  }));
+  $('qualHint').textContent = QUALITIES[now][2] + (now === 'quick' && st.mode === 'edit' ? ' · แก้แบบเร็ว ภาพอาจเลื่อนไปด้านข้าง 4–8% ถ้าต้องอยู่ตำแหน่งเดิมพอดีให้ใช้มาตรฐาน' : '') + (missing ? ' · แบบเร็วต้องโหลดไฟล์เสริม 67 MB ก่อน (ปุ่ม โมเดล)' : '');
+  $('fullOnly').hidden = $('negRow').hidden = now === 'quick';
+  $('tiers').hidden = now === 'high'; $('cacheRow').style.display = now === 'standard' ? 'flex' : 'none';
+}
+
+function dims(tier = quality() === 'high' ? HIGH_PX : st.tier) {   // multiples of 32, area ≈ tier²
   const [, w, h] = RATIOS.find(r => r[0] === st.ratio);
   const scale = Math.sqrt(tier * tier / (w * h));
   const r32 = v => Math.max(128, Math.round(v * scale / 32) * 32);   // 128: a wide ratio at the 256 tier must keep its shape
@@ -515,14 +553,16 @@ function renderRatios() {
   }));
 }
 function renderSize() {
+  renderQuality();
   $('tiers').replaceChildren(...TIERS.map(([sub, px]) => {
     const b = document.createElement('button'); b.setAttribute('aria-pressed', st.tier === px);
     const label = sameSize() ? `~${px} px` : dims(px).join('×');   // the picture's real size at the chosen shape (an edit that keeps its size: the side)
     b.append(label, Object.assign(document.createElement('small'), {textContent: sub}));
     b.onclick = () => { st.tier = px; renderSize(); keep('tier', px); }; return b;
   }));
-  if (maskActive()) { $('sizeMeta').textContent = `แก้เฉพาะบริเวณ: ใช้ขนาดตามภาพต้นฉบับ (พิกเซลนอกบริเวณที่เลือกคงเดิมทุกจุด) · ประมาณ ${fmtSecs(estimate(1024 * 1024, 'edit'))}`; return; }
-  if (sameSize()) { $('sizeMeta').textContent = `ผลลัพธ์ขนาดเท่าภาพต้นฉบับ (ภาพที่ใหญ่กว่า 1024×1024 จะถูกย่อเหลือ ~1024 แล้วได้ผลลัพธ์ขนาดนั้น) · ประมาณ ${fmtSecs(estimate(1024 * 1024, 'edit'))}`; return; }
+  const side = quality() === 'high' ? HIGH_PX : 1024;   // the largest size an edit is worked on
+  if (maskActive()) { $('sizeMeta').textContent = `แก้เฉพาะบริเวณ: ใช้ขนาดตามภาพต้นฉบับ (พิกเซลนอกบริเวณที่เลือกคงเดิมทุกจุด) · ประมาณ ${fmtSecs(estimate(side * side, 'edit'))}`; return; }
+  if (sameSize()) { $('sizeMeta').textContent = `ผลลัพธ์ขนาดเท่าภาพต้นฉบับ (ภาพที่ใหญ่กว่า ${side}×${side} จะถูกย่อเหลือ ~${side} แล้วได้ผลลัพธ์ขนาดนั้น) · ประมาณ ${fmtSecs(estimate(side * side, 'edit'))}`; return; }
   const [w, h] = dims();
   $('sizeMeta').textContent = `${w} × ${h} พิกเซล · ประมาณ ${fmtSecs(estimate(w * h, st.mode !== 'generate' ? 'edit' : 'generate'))}`;
 }
@@ -821,9 +861,10 @@ async function go() {
   if (miss) return showErr(miss);
   const prompt = finalPrompt();
   if (!prompt) return showErr(st.mode === 'generate' ? 'พิมพ์คำอธิบายภาพ หรือเลือกโทนภาพ' : 'พิมพ์คำสั่งที่ต้องการแก้');
-  const body = {mode: st.mode, prompt, negative: $('neg').value, steps: $('stepsRange').value, guidance: $('guidRange').value,
-    seed: $('seed').value, refs: st.refs.map(r => r.src), lora: $('lora').value, lora_scale: $('lscale').value, count: st.count,
-    step_cache: $('stepCache').checked ? 0.25 : 0};
+  const q = quality();
+  const body = {mode: st.mode, prompt, quality: q, seed: $('seed').value, refs: st.refs.map(r => r.src), count: st.count, lora: '', step_cache: 0};
+  if (q !== 'quick') Object.assign(body, {negative: $('neg').value, steps: $('stepsRange').value, guidance: $('guidRange').value,
+    lora: $('lora').value, lora_scale: $('lscale').value, step_cache: q === 'standard' && $('stepCache').checked ? 0.25 : 0});
   if (maskActive()) {
     if (st.maskMode === 'paint') {
       const m = mk.mask && maskDataUrl();
@@ -842,9 +883,30 @@ async function go() {
   if (r.error) return showErr(r.error);
   startTracking(r.ids);
 }
+// "continue in detail": the same picture, larger, finished by the full model. The server knows the description of pictures it drew;
+// a picture that was changed with words has only the instruction, so the person describes it.
+const galleryItem = name => (st.state.gallery || []).find(g => g.name === name) || {};
+const canContinue = name => { const g = galleryItem(name); return g.continues || (g.mode === 'edit' && g.quality !== 'high'); };
+const continuable = () => doneNames().filter(n => galleryItem(n).continues);
+function renderContinue() {
+  const all = continuable(), busy = !!st.timer || !!st.state.busy;
+  $('useHigh').hidden = !st.shown || !canContinue(st.shown); $('useHighAll').hidden = all.length < 2;
+  $('useHighAll').textContent = `ทำต่อทั้ง ${all.length} ภาพ`; $('useHigh').disabled = $('useHighAll').disabled = busy;
+}
+async function goOn(names) {
+  showErr('');
+  const body = {refs: names};
+  if (names.length === 1 && !galleryItem(names[0]).continues) {
+    body.prompt = (window.prompt('ภาพนี้ผ่านการแก้มา ช่วยบรรยายทั้งภาพตามที่เห็น (ใคร ทำอะไร ที่ไหน แสงแบบไหน)') || '').trim();
+    if (!body.prompt) return;
+  }
+  const r = await post('/api/continue', body);
+  if (r.error) return showErr(r.error);
+  startTracking(r.ids);
+}
 function startTracking(ids) {
   st.jobs = ids; st.batch = []; st.batchShown = false; st.liveOff = false; st.t0 = Date.now();
-  $('go').disabled = true; $('cancel').hidden = false; $('barwrap').hidden = false;
+  $('go').disabled = true; $('cancel').hidden = false; $('barwrap').hidden = false; renderContinue();
   $('bar').style.width = '0'; $('jobRows').hidden = true;   // the picture on show stays until a new result replaces it
   clearInterval(st.timer); st.timer = setInterval(poll, 1500); poll();
 }
@@ -915,7 +977,7 @@ function renderJobRows(js) {
 function show(name) {
   st.liveOff = true; st.live = null; $('live').hidden = true;
   st.shown = name; renderBatch(); $('empty').hidden = true; $('out').hidden = false; $('out').src = '/outputs/' + name;
-  $('outActions').hidden = false; $('dl').href = '/outputs/' + name; $('dl').download = name;
+  $('outActions').hidden = false; $('dl').href = '/outputs/' + name; $('dl').download = name; renderContinue();
 }
 // ---------------- zoom viewer for the large preview ----------------
 const view = {scale: 1, fit: 1, x: 0, y: 0, nw: 1, nh: 1, pts: new Map()};
@@ -1113,6 +1175,8 @@ async function refresh() {
   $('qbtn').disabled = !!s.busy; $('qbtn').title = s.busy ? 'ปิดไม่ได้ขณะมีงานรันหรือรอคิว' : 'ปิดโปรแกรมนี้ทั้งหมด โมเดลที่ค้างใน RAM จะถูกคืน (เปิดใหม่ด้วย Start HaloImageStudio.command)';
   fillLoras(s.loras || []);
   $('go').disabled = !(s.model_ready || s.edit_ready) || s.busy;
+  if (st.quickWas !== s.quick_ready) { st.quickWas = s.quick_ready; renderSize(); }   // the add-on was downloaded or removed
+  renderContinue();
   $('grid').replaceChildren(...s.gallery.map(g => {
     const cell = document.createElement('div'); cell.className = 'cell';
     const img = document.createElement('img'); img.src = '/outputs/' + g.name; img.loading = 'lazy'; img.alt = ''; img.title = g.prompt || '';
@@ -1177,10 +1241,10 @@ $('growRange').oninput = () => { st.growTouched = true; keep('grow', +$('growRan
 $('shapeSeg').onclick = e => { const b = e.target.closest('button'); if (b) { st.shapeTouched = true; st.shape = b.dataset.s; keep('shape', st.shape); renderShape(); } };
 $('growReset').onclick = () => { st.growTouched = false; st.shapeTouched = false; forget('grow'); forget('shape'); renderGrow(); renderShape(); };
 $('lscaleReset').onclick = () => { forget('lscale'); $('lscale').value = loraScale(); renderLscale(); };
-$('neg').onchange = () => keep('negative', $('neg').value);
+$('neg').onchange = () => { keep('negative', $('neg').value); renderSize(); };
 $('strength').onchange = () => { const v = $('strength').value; v === '' ? forget('strength') : keep('strength', v); };
 $('resetAll').onclick = resetAll;
-$('stepCache').onchange = () => keep('stepcache', $('stepCache').checked);
+$('stepCache').onchange = () => { keep('stepcache', $('stepCache').checked); renderSize(); };
 $('stepsRange').oninput = () => { st.stepsTouched = true; keep('steps', +$('stepsRange').value); renderSteps(); };
 $('stepsReset').onclick = () => { st.stepsTouched = false; forget('steps'); renderSteps(); };
 $('guidRange').oninput = () => { st.guidTouched = true; keep('guidance', +$('guidRange').value); renderGuid(); };
@@ -1191,6 +1255,8 @@ $('delBtn').onclick = () => st.shown && delImage(st.shown);
 $('useText').onclick = () => st.shown && writeOn(st.shown);
 $('textFileBtn').onclick = () => $('textFile').click();
 $('textFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) TextPanel.fromFile(f); };
+$('useHigh').onclick = () => st.shown && goOn([st.shown]);
+$('useHighAll').onclick = () => goOn(continuable());
 $('useEdit').onclick = () => st.shown && useAs('edit', st.shown);
 $('useRef').onclick = () => st.shown && useAs('reference', st.shown);
 $('fab').onclick = () => { $('tasks').hidden = !$('tasks').hidden; if (!$('tasks').hidden) { renderTasks(); loadJobs(); } };

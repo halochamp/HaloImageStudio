@@ -10,6 +10,7 @@ each image). Binds to 127.0.0.1 only.
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import json
 import math
@@ -67,9 +68,42 @@ def available_loras() -> dict[str, dict]:
     return discover_loras()
 
 
+# How a picture is drawn (`quality`, measured in docs/NOTES.md, "Quality modes"): "quick" = the distilled LoRA Lightning in its own 4 steps, no CFG;
+# "standard" = the full model with the settings of defaults.json; "high" = the same at ~1.8 megapixels with every step computed.
+QUALITIES = ("quick", "standard", "high")
+HIGH_PX = 1344   # a multiple of 32, as the edit pipeline needs
+QUICK_LORA = Path(os.environ.get("IMAGESTUDIO_QUICK_LORA", MODELS_ROOT / "Qwen-Image-2.1-Lightning/pytorch_lora_weights.safetensors")).expanduser()
+QUICK_LORA_BYTES = 67_144_280
+CONTINUE_START = 0.76   # a continued picture joins the full model's steps here: earlier drifts from the picture, later adds little detail
+CONTINUES = ("generate", "continue")   # the sidecar's prompt of these describes the whole picture; an edit's is an instruction
+
+
+def quick_ready() -> bool:
+    try:
+        return QUICK_LORA.stat().st_size == QUICK_LORA_BYTES
+    except OSError:
+        return False
+
+
+def choose_quality(asked: str, full_model_only: list[str], mask: bool) -> str:
+    """The quality of an order. Nothing asked = the default, but "standard" when the order needs the full model (`full_model_only`: a LoRA,
+    steps, CFG ...), when a mask is given (removal and outfits were tested with the full model) or when the add-on is not downloaded."""
+    if asked and asked not in QUALITIES:
+        raise BadRequest(f"quality ต้องเป็น {', '.join(QUALITIES)} (ได้ {asked[:20]!r})")
+    if asked == "quick":
+        if full_model_only:
+            raise BadRequest(f"โหมด quick ใช้ร่วมกับ {', '.join(full_model_only)} ไม่ได้ (มีสูตรตายตัวของตัวเอง 4 สเต็ป): เอาออก หรือใช้ quality standard")
+        if not quick_ready():
+            raise BadRequest("ยังไม่ได้โหลดไฟล์เสริมของโหมด quick (67 MB): กดปุ่ม โมเดล แล้วดาวน์โหลด qwen-image-quick หรือใช้ quality standard")
+    if asked:
+        return asked
+    usual = defaults()["quality"]
+    return "standard" if usual == "quick" and (full_model_only or mask or not quick_ready()) else usual
+
+
 def defaults() -> dict:
     """Settings used when a request leaves them out. Read on every call, so editing defaults.json needs no restart."""
-    fallback = {"lora": "", "steps": 40, "guidance": 1.0, "tier": 768, "negative": ""}
+    fallback = {"quality": "quick", "lora": "", "steps": 40, "guidance": 1.0, "tier": 768, "negative": ""}
     try:
         return {**fallback, **json.loads((ROOT / "defaults.json").read_text())}
     except (OSError, ValueError):
@@ -102,7 +136,8 @@ LOWRAM = ROOT / "lowram.py"
 # LoRA 11.8, "use reference pictures" (mode "reference": up to 4 pictures read at REFERENCE_PX, K/V cache on) 12.75 for two. Whether that
 # fits next to other programs is the user's call: the server never refuses a job on memory grounds.
 MAX_REFERENCES = 4    # pictures per job; more is refused with a message (the K/V cache grows ~4.5 GiB per 1024 px picture)
-REFERENCE_PX = 512    # mode "reference": every picture is read at this size (mflux --output-resolution); the result keeps its own size
+REFERENCE_PX = {"quick": 768, "standard": 512, "high": 1024}   # mode "reference": every picture is read at this size (mflux
+# --output-resolution); the result keeps its own size. Only "standard" has the K/V cache on, which is what the pictures' size costs there
 
 
 def runner_command(edit: bool) -> list[str]:
@@ -138,6 +173,8 @@ def public_job(job: dict) -> dict:
             shown["preview"] = f"/api/preview/{shown['id']}?t={preview_path(shown['id']).stat().st_mtime_ns}"
         except OSError:
             pass
+    params = shown.get("params") or {}
+    shown["continues"] = shown["status"] == "done" and (params.get("mode") or "generate") in CONTINUES and params.get("quality") != "high" and bool(params.get("prompt"))
     return shown
 
 
@@ -148,6 +185,29 @@ def preview_path(job_id: str) -> Path:
 def is_busy() -> bool:
     """Is anything queued or running? A snapshot of the values: handler threads add jobs while this runs."""
     return any(j["status"] in ("queued", "running") for j in list(jobs.values()))
+
+
+def number(body: dict, key: str, cast, low, high):
+    value = body.get(key)
+    if value in (None, ""):
+        return None
+    try:
+        return max(low, min(high, cast(value)))
+    except (TypeError, ValueError):
+        raise BadRequest(f"พารามิเตอร์ {key} ต้องเป็นตัวเลข (ได้ {str(value)[:30]!r})") from None
+
+
+def queue_jobs(orders: list[tuple[dict, list[str], str]]) -> list[str]:
+    """One job per (parameters, pictures, mask); several of one order share a group."""
+    group, ids = secrets.token_hex(4) if len(orders) > 1 else None, []
+    for params, refs, mask in orders:
+        job_id = secrets.token_hex(8)
+        jobs[job_id] = {"id": job_id, "status": "queued", "progress": 0.0, "log": [], "params": params, "refs": refs, "mask": mask,
+                        "group": group, "created": time.time()}
+        work.put(job_id)
+        ids.append(job_id)
+    prune_jobs()
+    return ids
 
 
 def drop_temp(paths) -> None:
@@ -272,6 +332,10 @@ def grow_mask(path: Path, pixels: int, shape: str = "outline") -> Path:
 EDIT_WORK_PX = 1024   # an edit of one picture is worked on at about 1024 x 1024 pixels at most (the size docs/NOTES.md section 18 measured)
 
 
+def edit_px(params: dict) -> int:
+    return HIGH_PX if params.get("quality") == "high" else EDIT_WORK_PX
+
+
 def keeps_original_size(params: dict, refs: list) -> bool:
     """An edit without a size of its own ("same size as the original": no width/height, not mode "reference"): a picture within the
     largest size (EDIT_WORK_PX squared) must end at its exact pixel size; a bigger one is shrunk to that size and the result stays there."""
@@ -300,12 +364,12 @@ def work_dims(size: tuple[int, int], px: int = EDIT_WORK_PX) -> tuple[int, int]:
 
 
 def shrunk_inputs(params: dict, refs: list[Path], mask: Path | None, temps: list[Path]) -> tuple[list[Path], Path | None]:
-    """The pictures the model gets are never bigger than the program's largest size (EDIT_WORK_PX squared; REFERENCE_PX squared for the
+    """The pictures the model gets are never bigger than the program's largest size (edit_px squared; REFERENCE_PX squared for the
     pictures of mode "reference"): a huge file is decoded and shrunk here, once, instead of being opened at full size by mflux (and never
     refused for its size). Pictures already within the limit are passed on as they are. The originals stay with the caller:
     restore_original_size needs those of the pictures that are within the limit."""
     from PIL import Image, ImageOps
-    limit = REFERENCE_PX if params.get("mode") == "reference" else EDIT_WORK_PX
+    limit = REFERENCE_PX[params.get("quality") or "standard"] if params.get("mode") == "reference" else edit_px(params)
     out, last_size = [], None
     for ref in refs:
         width, height = original_dims(ref)
@@ -328,6 +392,62 @@ def shrunk_inputs(params: dict, refs: list[Path], mask: Path | None, temps: list
         small_mask.save(mask_copy); temps.append(mask_copy)
         mask = mask_copy
     return out, mask
+
+
+def fitted_picture(picture: Path, size: tuple[int, int], temps: list[Path]) -> Path:
+    """The picture to continue, enlarged to exactly this size (a hair is cropped, nothing is stretched). lowram.py puts its latents beside it."""
+    from PIL import Image, ImageOps
+    copy = UPLOADS / f"{secrets.token_hex(6)}.png"
+    temps += [copy, copy.with_suffix(".safetensors")]
+    with Image.open(picture) as image:
+        upright = ImageOps.exif_transpose(image)
+        if "A" in upright.getbands() or "transparency" in upright.info:
+            upright = Image.alpha_composite(Image.new("RGBA", upright.size, "white"), upright.convert("RGBA"))
+        ImageOps.fit(upright.convert("RGB"), size, Image.LANCZOS).save(copy)
+    return copy
+
+
+def sidecar(name: str) -> dict:
+    try:
+        return json.loads((OUT / name).with_suffix(".json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def continue_order(ref: str, prompt: str, seed: int | None) -> tuple[dict, str]:
+    """(parameters, picture) of "continue in detail": prompt, seed and LoRA come from the picture's sidecar. A copy of a gallery picture
+    (`--out`, a project's media) is found again by its content."""
+    name = Path(ref).name if not DATA_URL.match(ref) else ""
+    if not name:
+        data = base64.b64decode(DATA_URL.match(ref).group(2))
+        for path in OUT.glob("*.png"):
+            if path.stat().st_size == len(data) and path.read_bytes() == data:
+                name = ref = path.name
+                break
+    elif not ((OUT / name).suffix.lower() in IMAGE_SUFFIXES and (OUT / name).is_file()):
+        raise BadRequest(f"ไม่พบภาพ: {name[:60]}")
+    made = sidecar(name) if name else {}
+    if not prompt:
+        if made.get("mode") == "design":
+            raise BadRequest("ภาพนี้วาดจาก HTML/CSS คมชัดอยู่แล้ว ไม่ต้องทำต่อ")
+        if made.get("text"):
+            raise BadRequest("ภาพนี้มีข้อความเขียนทับอยู่: ทำภาพต้นฉบับที่ไม่มีข้อความต่อก่อน แล้วใส่ข้อความใหม่")
+        if made.get("mode") not in CONTINUES or not made.get("prompt"):
+            raise BadRequest("ไม่รู้คำอธิบายของภาพนี้ (ภาพจากที่อื่น หรือภาพที่แก้มา): ส่งทีละภาพ พร้อม prompt ที่บรรยายทั้งภาพตามที่เห็น")
+        prompt = made["prompt"]
+    try:
+        size = original_dims(resolve_ref(ref)) if name else original_dims_of(data)
+    except Exception:   # noqa: BLE001 - whatever Pillow says about a broken file
+        raise BadRequest("อ่านภาพไม่ได้ ใช้ได้เฉพาะ PNG / JPEG / WebP") from None
+    grown = tuple(side * 100 for side in size)   # the shape only: work_dims brings any size down to the high one
+    width, height = work_dims(grown, HIGH_PX)
+    return {"prompt": prompt, "negative": made.get("negative") or "", "width": width, "height": height, "mode": "continue", "quality": "high",
+            "seed": seed if seed is not None else made.get("seed"), "lora": made.get("lora") or "", "lora_scale": made.get("lora_scale")}, ref
+
+
+def original_dims_of(data: bytes) -> tuple[int, int]:
+    import io
+    return original_dims(io.BytesIO(data))
 
 
 def restore_original_size(output: Path, original: Path, mask: Path | None) -> None:
@@ -521,13 +641,16 @@ def sam_segment(token: str, points: list[list[float]], level: int | None = None)
 
 def build_command(job: dict, refs: list[Path], output: Path, mask: Path | None = None) -> list[str]:
     p = job["params"]
-    edit = bool(refs)
+    quality, source = p.get("quality") or "standard", refs[0] if p.get("mode") == "continue" else None
+    edit = bool(refs) and not source
     cmd = runner_command(edit) + ["--model", str(EDIT_MODEL_DIR if edit else MODEL_DIR), "--prompt", p["prompt"], "--output", str(output)]
     # lowram.py adds --low-ram, tiled decode
     # and, for edit, --no-use-kv-cache; none of it changes the picture, only the memory it needs
-    lora = available_loras().get(p.get("lora") or "")
+    if quality == "quick":   # steps, CFG and schedule belong to the add-on: lowram.py brings them
+        cmd += ["--quick-lora", str(QUICK_LORA)]
+    lora = available_loras().get(p.get("lora") or "") if quality != "quick" else None
     preset = (lora or {}).get("preset") or {}
-    d = defaults()
+    d = {**defaults(), **({"steps": None, "guidance": None, "negative": ""} if quality == "quick" else {})}
     steps = p.get("steps") or preset.get("steps") or d["steps"]
     guidance = p["guidance"] if p.get("guidance") is not None else preset.get("guidance", d["guidance"])
     negative = p.get("negative") or preset.get("negative") or d["negative"]
@@ -541,21 +664,27 @@ def build_command(job: dict, refs: list[Path], output: Path, mask: Path | None =
         cmd += ["--steps", str(steps)]
     if guidance is not None:
         cmd += ["--guidance", str(guidance)]
+    if source:
+        cmd += ["--continue-from", str(source), "--start-step", str(round(steps * CONTINUE_START))]
     if p.get("width") and p.get("height"):  # omitted for "same size as the original" edits
         cmd += ["--width", str(p["width"]), "--height", str(p["height"])]
     if edit:
         cmd += ["--image-paths", *map(str, refs)]
         if keeps_original_size(p, refs):   # worked on at the picture's own size (capped), restored to it exactly in run_job
             try:
-                work_w, work_h = work_dims(original_dims(refs[-1]))
+                work_w, work_h = work_dims(original_dims(refs[-1]), edit_px(p))
                 cmd += ["--width", str(work_w), "--height", str(work_h)]
+                if quality == "high" and work_w * work_h > EDIT_WORK_PX ** 2:   # mflux reads the picture at 1024 x 1024 unless told
+                    cmd += ["--output-resolution", str(HIGH_PX)]
             except Exception:   # an unreadable picture: mflux reports it with its own message
                 pass
         if p.get("mode") == "reference" and p.get("width") and p.get("height"):   # always true for the page and the CLI; without a
-            cmd += ["--output-resolution", str(REFERENCE_PX)]                    # result size this flag would also shrink the result
-        # K/V cache is ON (mflux default, kept by lowram.py); defaults.json "edit_kv_cache": false turns it off (-5 GiB, +50-80 % time,
+            cmd += ["--output-resolution", str(REFERENCE_PX[quality])]           # result size this flag would also shrink the result
+        # K/V cache in "standard" is ON (mflux default, kept by lowram.py); defaults.json "edit_kv_cache": false turns it off (-5 GiB, +50-80 % time,
         # docs/NOTES.md section 18), true forces it on; anything else ("auto") leaves the default
-        if d.get("edit_kv_cache") is True:
+        if quality != "standard":   # quick gains little from it in 4 steps, high would need too much memory
+            cmd += ["--no-use-kv-cache"]
+        elif d.get("edit_kv_cache") is True:
             cmd += ["--use-kv-cache"]
         elif d.get("edit_kv_cache") is False:
             cmd += ["--no-use-kv-cache"]
@@ -598,7 +727,10 @@ def run_job(job_id: str) -> None:
         if job["status"] == "cancelled":   # cancelled while the pictures were being prepared: there is no process to stop yet
             return
         output = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}-{job_id[:4]}.png"
-        model_refs, model_mask = shrunk_inputs(job["params"], refs, mask, temps)   # the model never sees more than the largest size
+        if job["params"].get("mode") == "continue":
+            model_refs, model_mask = [fitted_picture(refs[0], (job["params"]["width"], job["params"]["height"]), temps)], None
+        else:
+            model_refs, model_mask = shrunk_inputs(job["params"], refs, mask, temps)   # the model never sees more than the largest size
         cmd = build_command(job, model_refs, output, model_mask)
         job["command"] = " ".join(cmd[:1] + cmd[1:3])
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
@@ -621,11 +753,12 @@ def run_job(job_id: str) -> None:
             return
         if code != 0 or not output.exists():
             raise RuntimeError(f"mflux จบด้วย code {code}: " + " | ".join(job["log"][-3:]))
-        if keeps_original_size(job["params"], refs) and area_of(original_dims(refs[-1])) <= EDIT_WORK_PX ** 2:   # a bigger original stays at the shrunk size
+        if keeps_original_size(job["params"], refs) and area_of(original_dims(refs[-1])) <= edit_px(job["params"]) ** 2:   # a bigger original stays at the shrunk size
             restore_original_size(output, refs[-1], mask)
         meta = {"prompt": job["params"]["prompt"], "negative": job["params"].get("negative", ""),
                 "seed": job["params"].get("seed"), "edit_of": [r.name for r in refs],
-                "seconds": round(time.time() - started, 1), "mode": "edit" if refs else "generate",
+                "seconds": round(time.time() - started, 1), "mode": "continue" if job["params"].get("mode") == "continue" else "edit" if refs else "generate",
+                "quality": job["params"].get("quality"),
                 "lora": job["params"].get("lora") or None, "lora_scale": effective_lora_scale(job["params"], available_loras().get(job["params"].get("lora") or "")),
                 "masked": bool(mask) or bool(job["params"].get("auto_mask")), "group": job.get("group")}
         output.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False))
@@ -678,6 +811,7 @@ def gallery() -> list[dict]:
         except (OSError, ValueError):
             pass
         meta.pop("design", None)   # the HTML of a design: long, and the page does not need it
+        meta["continues"] = meta.get("mode") in CONTINUES and meta.get("quality") != "high" and bool(meta.get("prompt"))   # the page's button
         items.append({"name": path.name, **meta})
     return items
 
@@ -726,7 +860,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/templates":
             return self.json(templates())
         if path == "/api/state":
-            return self.json({"model_ready": model_ready(), "edit_ready": model_ready(edit=True), "model": MODEL_DIR.name,
+            return self.json({"model_ready": model_ready(), "edit_ready": model_ready(edit=True), "model": MODEL_DIR.name, "quick_ready": quick_ready(),
                               "loras": [{"id": k, "label": v["label"], "preset": v["preset"], "scale": v.get("scale"), "note": v.get("note", "")}
                                         for k, v in available_loras().items()], "gallery": gallery(),
                               "busy": is_busy()})
@@ -810,57 +944,63 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json({"error": "อ่านภาพอ้างอิงไม่ได้ ใช้ได้เฉพาะ PNG / JPEG / WebP หรือภาพในแกลเลอรี (ไฟล์ HEIC ให้แปลงเป็น JPEG ก่อน)"}, 400)
             if not model_ready(edit=bool(refs)):
                 return self.json({"error": f"ยังไม่มีโมเดล{'แก้ภาพ' if refs else 'สร้างภาพ'}ในเครื่อง กดปุ่ม โมเดล แล้วดาวน์โหลด {'qwen-image-edit' if refs else 'qwen-image'}"}, 409)
+            mask = str(body.get("mask") or "")
             prompt = compose_prompt(str(body.get("prompt", "")).strip(), str(body.get("template") or ""), bool(refs))
             if not prompt:
                 return self.json({"error": "ใส่ prompt หรือเลือกเทมเพลตก่อน"}, 400)
 
-            def num(key, cast, low, high):
-                value = body.get(key)
-                if value in (None, ""):
-                    return None
-                try:
-                    return max(low, min(high, cast(value)))
-                except (TypeError, ValueError):
-                    raise BadRequest(f"พารามิเตอร์ {key} ต้องเป็นตัวเลข (ได้ {str(value)[:30]!r})") from None
-
+            num = functools.partial(number, body)
             width, height = num("width", int, 128, 2048), num("height", int, 128, 2048)
-            ratio = str(body.get("ratio") or "")
+            ratio, chosen = str(body.get("ratio") or ""), str(body["lora"] if "lora" in body else defaults()["lora"] or "")[:24]
+            # a single space means "no negative prompt" (an empty box would fall back to the default one)
+            negative = " " if body.get("negative") == " " else str(body.get("negative") or "").strip()
+            quality = choose_quality(str(body.get("quality") or "").strip().lower(), [name for name, given in (
+                ("LoRA", chosen), ("steps", num("steps", int, 2, 100)), ("guidance (CFG)", num("guidance", float, 0, 20)), ("negative", negative),
+                ("step cache", body.get("step_cache"))) if given], bool(mask or body.get("auto_mask")))
+            if quality == "high" and body.get("step_cache"):
+                raise BadRequest("quality high คำนวณเต็มทุกสเต็ป ใช้ step cache ไม่ได้")
             if (width is None or height is None) and re.fullmatch(r"[1-9]\d?:[1-9]\d?", ratio):
-                chosen = body["lora"] if "lora" in body else defaults()["lora"]
-                lora_tier = ((available_loras().get(str(chosen or "")) or {}).get("preset") or {}).get("tier")
-                width, height = dims_for(ratio, num("tier", int, 256, 1536) or lora_tier or defaults()["tier"])
-            if "step_cache" in body:  # an explicit 0 / null turns it off for this job
+                lora_tier = ((available_loras().get(chosen) or {}).get("preset") or {}).get("tier")
+                width, height = dims_for(ratio, HIGH_PX if quality == "high" else num("tier", int, 256, 1536) or lora_tier or defaults()["tier"])
+            if quality != "standard":
+                step_cache = None
+            elif "step_cache" in body:  # an explicit 0 / null turns it off for this job
                 step_cache = num("step_cache", float, 0.05, 0.6) if body["step_cache"] else None
             else:
                 step_cache = defaults().get("step_cache") or None
-            # a single space means "no negative prompt" (an empty box would fall back to the default one)
-            negative = " " if body.get("negative") == " " else str(body.get("negative", "")).strip()
-            params = {"prompt": prompt, "negative": negative,
+            params = {"prompt": prompt, "negative": negative, "quality": quality,
                       "width": width, "height": height,
                       "strength": num("strength", float, 0.05, 1.0), "mode": str(body.get("mode", ""))[:12],
                       "steps": num("steps", int, 2, 100), "guidance": num("guidance", float, 0, 20),
                       "seed": num("seed", int, 0, 2**32 - 1),
-                      "lora": str(body["lora"] if "lora" in body else defaults()["lora"] or "")[:24],
+                      "lora": chosen,
                       "lora_scale": num("lora_scale", float, 0, 2),   # omitted -> the LoRA's recommended weight, filled in below
                       "auto_mask": str(body.get("auto_mask") or "").strip()[:200],
                       "mask_shape": "box" if body.get("mask_shape") == "box" else "outline",
                       "mask_grow": num("mask_grow", int, 0, 400) or 0,   # px added around a mask (removal: covers shadow/halo)
                       "step_cache": step_cache}
-            mask = str(body.get("mask") or "")
             if mask and not mask.startswith("data:image/png;base64,"):
                 return self.json({"error": "mask ต้องเป็น PNG"}, 400)
             count = num("count", int, 1, 8) or 1  # variations: one queued job per seed, same settings
-            group, base_seed, ids = secrets.token_hex(4), params["seed"], []
-            for i in range(count):
-                seed = (base_seed + i) % 2**32 if base_seed is not None else secrets.randbelow(10**9)
-                job_id = secrets.token_hex(8)
-                jobs[job_id] = {"id": job_id, "status": "queued", "progress": 0.0, "log": [],
-                                "params": {**params, "seed": seed}, "refs": refs, "mask": mask,
-                                "group": group if count > 1 else None, "created": time.time()}
-                work.put(job_id)
-                ids.append(job_id)
-            prune_jobs()
-            return self.json({"id": ids[0], "ids": ids})
+            base_seed = params["seed"]
+            seeds = [(base_seed + i) % 2**32 if base_seed is not None else secrets.randbelow(10**9) for i in range(count)]
+            ids = queue_jobs([({**params, "seed": seed}, refs, mask) for seed in seeds])
+            return self.json({"id": ids[0], "ids": ids, "quality": quality})
+        if path == "/api/continue":   # finish earlier pictures in detail: the same picture, larger, drawn on by the full model
+            pictures = body.get("refs")
+            if not isinstance(pictures, list) or not 1 <= len(pictures) <= 8:
+                raise BadRequest("refs ต้องเป็นรายการของภาพ 1–8 ภาพ")
+            prompt, seed = str(body.get("prompt") or "").strip(), number(body, "seed", int, 0, 2**32 - 1)
+            if prompt and len(pictures) > 1:
+                raise BadRequest("prompt ใช้ได้เมื่อส่งทีละภาพ (แต่ละภาพมีคำอธิบายของตัวเอง)")
+            if not model_ready():
+                return self.json({"error": "ยังไม่มีโมเดลสร้างภาพในเครื่อง กดปุ่ม โมเดล แล้วดาวน์โหลด qwen-image"}, 409)
+            orders = []
+            for picture in pictures:   # all are checked before the first one is queued
+                params, ref = continue_order(str(picture), prompt, seed)
+                orders.append(({**params, "seed": params["seed"] if params["seed"] is not None else secrets.randbelow(10**9)}, [ref], ""))
+            ids = queue_jobs(orders)
+            return self.json({"id": ids[0], "ids": ids, "quality": "high"})
         if path == "/api/text":   # words over a picture; the person chose everything on the page and sees the result
             import picture_text
             words, points = body.get("words"), body.get("points") or []

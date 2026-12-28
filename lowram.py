@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Low-RAM launcher for mflux's Qwen Image 2.1 CLIs (same images, much less memory).
 
-usage: lowram.py generate|edit <the mflux CLI arguments>
+usage: lowram.py generate|edit [--quick-lora FILE | --continue-from PICTURE --start-step N] <the mflux CLI arguments>
 
 server.py starts this instead of ``mflux-generate-qwen-2.1[-edit]``. It changes how much
 memory a job needs, never what it renders (measured: docs/NOTES.md section 18):
@@ -20,6 +20,14 @@ each): 2 pictures 12.75 GiB. A caller's ``--no-use-kv-cache`` still wins.
 The reference picture is encoded in one pass: tiling that encode saved no peak and changed the
 edit measurably (mean diff 3.9/255 against 1.1 for everything else together).
 
+Two ways of drawing that mflux's CLIs do not have (the same recipes as ENDEAVOR_AGENTIC/MCP-imageGen worker.py):
+
+* ``--quick-lora FILE``: the distilled LoRA Qwen-Image-2.1-Lightning in the 4 steps it was trained on. No CFG, never baked: 4-bit
+  weights would round most of its small update away;
+* ``--continue-from PICTURE --start-step N`` (generate only): the picture, already at the output size, is encoded, noised as far as
+  step N and drawn on from there. Its encode is one piece in a process of its own: in tiles the latents are far off (milky eyes),
+  and inside this process its memory would stay.
+
 Environment (for experiments): LOWRAM_TILE (decode tile px, default 512), LOWRAM_ENCODE_TILE
 (reference encode tile px; 0 = one pass, default), LOWRAM_CACHE_GB (MLX cache cap), LOWRAM_OFF=1
 runs the stock CLI untouched. STEP_PREVIEW=<file.jpg> writes the picture as it looks after every step there (step_preview.py).
@@ -31,6 +39,7 @@ from __future__ import annotations
 import atexit
 import ctypes
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -39,6 +48,7 @@ DECODE_TILE_PX = int(os.environ.get("LOWRAM_TILE", "512"))
 ENCODE_TILE_PX = int(os.environ.get("LOWRAM_ENCODE_TILE", "0"))   # 0 = mflux's own single pass (exact); see docs/NOTES.md section 18
 ENCODE_OVERLAP_PX = 64
 GIB = 2**30
+QUICK_SIGMA_NODES = (1.0, 0.75, 0.5, 0.25)   # the nodes the Lightning LoRA was trained on: other steps, CFG or a step cache break it
 
 
 def _start_footprint_monitor() -> list[float]:
@@ -114,6 +124,76 @@ def _patch_edit() -> None:
     edit.__init__ = init
 
 
+def _use_quick_lora(lora: str) -> list[str]:
+    """Teaches mflux the LoRA's schedule and its key names; returns the CLI flags that go with it."""
+    import mlx.core as mx
+    from mflux.models.qwen21.model.qwen21_scheduler import ViggleTurboScheduler
+    from mflux.models.qwen21.weights.qwen21_lora_mapping import Qwen21LoRAMapping
+
+    def step(self, noise, timestep, latents, **_kwargs):   # few, large steps: add in float32, then cast back
+        dt = self._sigmas[timestep + 1] - self._sigmas[timestep]
+        return (latents.astype(mx.float32) + noise.astype(mx.float32) * dt).astype(latents.dtype)
+
+    # mflux has this kind of schedule (raw nodes, the resolution shift, no terminal rescale) for one other LoRA, and both CLIs know its name
+    ViggleTurboScheduler.SIGMA_NODES = QUICK_SIGMA_NODES
+    ViggleTurboScheduler.step = step
+
+    mapping = Qwen21LoRAMapping.get_mapping()   # mflux reads "lora_A"/"lora_B" names only; this file says "lora.down"/"lora.up"
+    for target in mapping:
+        for patterns, theirs, ours in ((target.possible_down_patterns, ".lora_A.weight", ".lora.down.weight"),
+                                       (target.possible_up_patterns, ".lora_B.weight", ".lora.up.weight")):
+            patterns += [name.replace(theirs, ours) for name in patterns if name.endswith(theirs)]
+    Qwen21LoRAMapping.get_mapping = staticmethod(lambda: mapping)
+    return ["--scheduler", "viggle_turbo", "--steps", str(len(QUICK_SIGMA_NODES)), "--guidance", "1", "--lora", lora, "1.0", "--no-bake-lora"]
+
+
+def _source_latents(picture: str) -> str:
+    return os.path.splitext(picture)[0] + ".safetensors"
+
+
+def encode_picture(model: str, picture: str) -> int:
+    """The process of ``--continue-from`` that turns the picture into latents (only the VAE is ever loaded)."""
+    import mlx.core as mx
+    import numpy as np
+    from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
+    from PIL import Image
+
+    mx.set_cache_limit(GIB // 2)
+    with Image.open(picture) as image:
+        pixels = mx.array(np.asarray(image.convert("RGB")).astype(np.float32) / 127.5 - 1).transpose(2, 0, 1)[None]
+    mx.save_safetensors(_source_latents(picture), {"latents": QwenImage21(model_path=model).vae.encode(pixels), "size": mx.array(pixels.shape[-2:])})
+    return 0
+
+
+def _continue_picture(picture: str, start: int, argv: list[str]) -> list[str]:
+    import mlx.core as mx
+    from mflux.models.common.latent_creator.latent_creator import LatentCreator
+
+    subprocess.run([sys.executable, os.path.abspath(__file__), "encode", argv[argv.index("--model") + 1], picture], check=True)
+    stored = mx.load(_source_latents(picture))
+    mx.eval(*stored.values())
+    os.unlink(_source_latents(picture))
+
+    def encode_image(vae, image_path, height, width, tiling_config=None):
+        if [height, width] != stored["size"].tolist():
+            raise RuntimeError(f"the picture was encoded at {stored['size'].tolist()}, mflux asks for {[height, width]}")
+        return stored["latents"]
+
+    LatentCreator.encode_image = staticmethod(encode_image)
+    steps = int(argv[argv.index("--steps") + 1])
+    return ["--image-path", picture, "--image-strength", str((start + 0.5) / steps)]   # mflux: first step = int(steps * strength)
+
+
+def _taken(argv: list[str], flag: str) -> str | None:
+    """The value of a flag of this program, taken out of the arguments mflux gets."""
+    if flag not in argv:
+        return None
+    at = argv.index(flag)
+    value = argv[at + 1]
+    del argv[at:at + 2]
+    return value
+
+
 def _patch_preview(kind: str, path: str) -> None:
     from step_preview import StepPreview
 
@@ -142,10 +222,13 @@ def _with_flags(kind: str, argv: list[str]) -> list[str]:
 
 
 def main() -> int:
+    if len(sys.argv) == 4 and sys.argv[1] == "encode":
+        return encode_picture(*sys.argv[2:])
     if len(sys.argv) < 2 or sys.argv[1] not in ("generate", "edit"):
         print(__doc__)
         return 2
     kind, rest = sys.argv[1], sys.argv[2:]
+    quick, source, start = _taken(rest, "--quick-lora"), _taken(rest, "--continue-from"), _taken(rest, "--start-step")
     if kind == "generate":
         from mflux.models.qwen21.cli.qwen21_generate import main as cli_main
     else:
@@ -153,6 +236,10 @@ def main() -> int:
     if os.environ.get("LOWRAM_OFF") != "1":
         (_patch_generate if kind == "generate" else _patch_edit)()
         rest = _with_flags(kind, rest)
+    if quick:
+        rest += _use_quick_lora(quick)
+    if source:
+        rest += _continue_picture(source, int(start or 0), rest)
     if os.environ.get("STEP_PREVIEW"):
         _patch_preview(kind, os.environ["STEP_PREVIEW"])
     peak = _start_footprint_monitor()

@@ -30,8 +30,7 @@ does **not** load in mflux as downloaded. Why, and the fix (`add_mflux_metadata.
 - When picking "which setting is best", change one factor at a time; A vs B differed in CFG *and* steps, which is why stage 2 sweeps them separately.
 - Verify the UI without a person: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --no-sandbox --window-size=900,1500 --virtual-time-budget=6000 --user-data-dir=<tmp> --enable-logging=stderr --v=0 --screenshot=out.png http://127.0.0.1:8095/`
   (console errors appear in stderr), and `node --check` on the extracted `<script>` for syntax. localStorage persistence was tested by reusing one `--user-data-dir` across runs.
-- Ideas considered but **not** tested: a Lightning 4-step LoRA (`lightx2v/Qwen-Image-2.1-Lightning`, 70 MB; needs its own sigma schedule
-  [1, .75, .5, .25] and CFG off; compatibility with other LoRAs unknown; distillation may cost detail), the Turbo model (32 GB bf16), keeping the model resident, batching variations in one process.
+- The 4-step Lightning LoRA is the quick mode now (section 21). Ideas considered but **not** tested: Lightning together with other LoRAs, the Turbo model (32 GB bf16), keeping the model resident, batching variations in one process.
 
 
 
@@ -99,7 +98,7 @@ Cost: ≈ 156 s per 1024² image, ≈ 210–230 s for edits. Faster options the 
 same as CFG 4 in stage 2 (12 vs 12; CFG 3 got 15); step cache −24 % time; 768² −46 % time but weaker in the confirmation.
 
 Limits of all three stages: one judge, mostly one seed per case (two in stage 3), 7–16 cases per question; ranks come from my eyes. Treat the ordering as evidence, not proof. Not tested: LoRA stacking,
-the Lightning/Turbo speed-ups, other seeds for CFG 3 vs CFG off, step counts between 25 and 40.
+the Turbo model, other seeds for CFG 3 vs CFG off, step counts between 25 and 40.
 
 
 
@@ -248,6 +247,41 @@ result stays at that ~1024 size (user: "the output is then 1024"). Mode `referen
   (`url(/template_previews/<id>.jpg), linear-gradient(...)`), so a missing file still shows the colours; the server serves only `*.jpg` directly inside
   that folder (test M2d: no path tricks). Regenerate after changing a template: `.venv/bin/python make_template_previews.py [id ...]`.
 
+
+## 21. Quality modes and "continue in detail"
+
+Measured on an M5 with 48 GB through `lowram.py`, beside a running 35B chat model (process footprint, seed 11, mflux 0.24.0):
+
+| Run | Time | Footprint |
+|---|---|---|
+| quick, new picture 1024 x 1024 | 24 s | 5.5 GiB |
+| quick edit 1024 x 1024, K/V cache off (chosen) | 43 s | 8.7 GiB |
+| quick edit, K/V cache on | 32 s | 10.7 GiB |
+| quick, 2 references read at 768 px, cache off (chosen) | 43 s | 8.1 GiB |
+| quick, 2 references read at 512 px | 30 s | 7.1 GiB |
+| quick removal inside a box mask | 44 s | 9.3 GiB |
+| continue: 1024 -> 1328 px, steps 19-25 of 25 | 88 s | 6.3 GiB |
+| high, new picture 1536 x 1152, 25 steps | 300 s | 6.3 GiB |
+| high edit at 1344 px, cache off (chosen) | 32 s a step | 10.8 GiB |
+| high edit at 1344 px, cache on | 17 s a step | 17.9 GiB |
+| high, 2 references read at 1024 px, cache off (chosen) | 34 s a step | 9.3 GiB |
+
+- **Quick** = the distilled LoRA [lightx2v/Qwen-Image-2.1-Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) on its trained schedule
+  (sigma 1, 0.75, 0.5, 0.25, resolution shift, no terminal rescale), guidance 1, applied beside the 4-bit weights and never baked into them. Other step
+  counts or CFG do not fit what it was trained for, so they are not offered.
+- **A mask starts at standard:** the quick removal took the man away but left a seam in the sky and a doubled net; the removal recipe of section 8 was
+  tuned with the full model. An explicit `--quality quick` still works there.
+- **Continue** = image to image from 76 % of the steps by the full model with the picture's own prompt, seed and LoRA (from its `.json`). The source is
+  encoded in ONE piece in its own process: encoding in tiles changes the latents and gives milky eyes. An edited picture has only an instruction, not a
+  description, so `continue` asks for one.
+- **A quick edit slides the picture sideways** by 4-8 % of its width, always to the left (10 edits of 5 pictures at about 1024 px, 5 of them the same lighthouse or its crops; a standard edit of the same picture and seed: 0 px).
+  The add-on does it, not the 4 steps: the full model alone in the same 4 steps stayed in place, but new scenes came out blurred. Not the cause or no cure: the K/V
+  cache, the wording ("keep the framing"), the add-on at 0.7, or left out of the first steps, or kept off the input picture's tokens. So the page says it under the
+  quality buttons: when things must stay where they are, use standard. For a small change, `--quality standard --steps 8 --guidance 1` took 48 s and stayed in place (one picture).
+- **A reference picture's place stays unless the words remove it** (quick and standard, same seed): "the old man from image 1 drinks tea in a small
+  kitchen" gave a kitchen standing on his pier. "A new photo indoors: ... sits at the table of a small kitchen ... The pier, the sea and the net are gone."
+  gave the kitchen.
+- The picture after each step is shown in every mode.
 
 ### 9.1 Stage 6b result: the bar was MISSED (7/12 PASS = 58 %, bar 80 %; two objects never passed)
 Recipe as shipped (SAM selection, box + 8 %, reconstruct wording, nothing typed, seeds 7 and 11), 1024², ~225 s per edit; every edit left everything outside the repainted box untouched (0.0/255). Rated by one judge at full size (criteria in §9).

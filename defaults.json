@@ -1,4 +1,5 @@
 {
+  "quality": "quick",
   "lora": "",
   "steps": 25,
   "guidance": 3.0,

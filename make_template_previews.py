@@ -24,7 +24,7 @@ def main(ids: list[str]) -> int:
     for tid in ids or templates:
         with tempfile.TemporaryDirectory() as tmp:
             png = Path(tmp) / f"{tid}.png"
-            run = subprocess.run([sys.executable, str(ROOT / "imagestudio.py"), "gen", "--template", tid, "--tier", "256", "--ratio", "4:3",
+            run = subprocess.run([sys.executable, str(ROOT / "imagestudio.py"), "gen", "--template", tid, "--tier", "256", "--ratio", "4:3", "--quality", "standard",
                                   "--seed", str(SEEDS.get(tid, 1)), "--out", str(png), "--timeout", "300"], capture_output=True, text=True)
             if not png.is_file():
                 print(tid, "FAILED", run.stdout[-200:])

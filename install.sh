@@ -2,7 +2,7 @@
 # install.sh — get HaloImageStudio ready on an Apple Silicon Mac.
 #
 #   ./install.sh                  make .venv with the Python packages (about 1 GB) and list the models
-#   ./install.sh ID [ID ...]      ... and download models here in the Terminal: qwen-image, qwen-image-edit, sam
+#   ./install.sh ID [ID ...]      ... and download models here in the Terminal: qwen-image, qwen-image-quick, qwen-image-edit, sam
 #
 # The easy way to get models is the "โมเดล" button of the page: download, stop, delete. The same from the command line:
 #   python3 imagestudio.py models          (then: models download|cancel|delete ID)

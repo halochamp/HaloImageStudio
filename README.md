@@ -10,6 +10,8 @@ Everything runs on your Mac: no remote image API, no account.
 ## Features
 
 - **Create** from a prompt, with 13 tone cards (photo, portrait, golden hour, cinematic, film, B&W, neon, anime, watercolour, oil, product, pastel, dark), 8 ratios, 4 sizes (256-1024 px), up to 8 pictures per order.
+- **Three qualities**: **quick** (4 steps with the 67 MB [Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) add-on, about 25 s for a 1024 px picture, the default once it is downloaded), **standard** (the full model; steps, CFG and LoRAs are yours to set) and **high** (the full model at about 1344 px).
+- **Continue in detail**: press one button under a picture you like and the full model finishes it: same people, same pose, same scene, larger and sharper, in about 1.5 minutes.
 - **Edit** a picture with an instruction: free edit, remove an object, replace, face, outfit, background, outpaint, restyle.
 - **Click to select** (SAM 2.1 Tiny): click an object to get a mask, then remove it (the validated "box + 8 % margin" recipe) or cut it out in seconds without any AI repaint.
 - **Words on a picture**: nine ready templates (cover, video thumbnail, poster, quote, promotion, list, caption band, greeting card, meme) with a live preview; the program places the words away from faces and main objects, in Thai and English fonts that come with it. Takes about 2 seconds and uses no AI model.
@@ -41,7 +43,7 @@ cd HaloImageStudio
 ./start.sh                # opens the page: press "โมเดล" (Models), then "ดาวน์โหลด" (Download)
 ```
 
-Or double-click `Setup HaloImageStudio.command`, which does both. From the command line: `imagestudio.py models`, then `models download|cancel|delete ID` (`qwen-image`, `qwen-image-edit`, `sam`).
+Or double-click `Setup HaloImageStudio.command`, which does both. From the command line: `imagestudio.py models`, then `models download|cancel|delete ID` (`qwen-image`, `qwen-image-quick`, `qwen-image-edit`, `sam`).
 Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Creating and editing use two layouts converted from the same 10.5 GB download; the second one needs no new download.
 
 ## Use it
@@ -49,6 +51,8 @@ Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (defau
 ```bash
 ./start.sh                       # or double-click "Start HaloImageStudio.command"; opens http://127.0.0.1:8095
 .venv/bin/python imagestudio.py gen  "an orange cat on a windowsill, soft morning light" --ratio 16:9 --tier 512
+.venv/bin/python imagestudio.py continue --image outputs/20260101-120000-ab12.png   # a picture you like, finished in detail
+.venv/bin/python imagestudio.py gen  "a lighthouse in a storm" --quality high       # quick | standard | high
 .venv/bin/python imagestudio.py edit "change the shirt to red" --image photo.png
 .venv/bin/python imagestudio.py ref  "person from image 1 wearing the jacket from image 2" --image a.png --image b.png
 .venv/bin/python imagestudio.py grid --image photo.png                          # labelled grid to read coordinates from
@@ -61,7 +65,7 @@ Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (defau
 .venv/bin/python imagestudio.py stop                                           # closes the program and returns all RAM
 ```
 
-Edits take about 3-4 minutes: add `--no-wait` and then `wait <id>`. A new 512 px 16:9 picture took about 45 s on an M5. Thai guide: [`GUIDE_TH.md`](GUIDE_TH.md). Measurements: [`docs/NOTES.md`](docs/NOTES.md).
+Quick edits take about 45 s and may slide the picture sideways by 4-8 %; standard edits (3-4 minutes) keep everything in its place, high ones take about 13 minutes: add `--no-wait` and then `wait <id>`. A new 512 px 16:9 picture took about 45 s on an M5. Thai guide: [`GUIDE_TH.md`](GUIDE_TH.md). Measurements: [`docs/NOTES.md`](docs/NOTES.md).
 
 ## Configuration
 
@@ -69,7 +73,7 @@ Edits take about 3-4 minutes: add `--no-wait` and then `wait <id>`. A new 512 px
 |---|---|---|
 | `HALO_MODELS_DIR` | `~/Models` | parent of the `ImageStudio/` weights folder |
 | `IMAGESTUDIO_PORT` | `8095` | web page and API port |
-| `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS` | inside the weights folder | override a single folder |
+| `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS`, `IMAGESTUDIO_QUICK_LORA` (a file) | inside the weights folder | override a single place |
 
 ## Tests
 

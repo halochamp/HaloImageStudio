@@ -6,6 +6,7 @@ Prints one JSON object on stdout; progress goes to stderr.
 
     imagestudio.py gen  "an orange cat on a windowsill" --ratio 16:9
     imagestudio.py gen  --template cine                      # template alone, no prompt needed
+    imagestudio.py continue --image outputs/a.png --image outputs/b.png   # good quick pictures, finished in detail (the same pictures, larger, ~1.5 min each)
     imagestudio.py edit "change the shirt to red" --image photo.png
     imagestudio.py ref  "person from image 1 wearing the jacket from image 2" --image a.png --image b.png
     imagestudio.py grid    --image photo.jpg                          # a copy with a labelled 0-1 grid, to read coordinates from (Read the PNG)
@@ -46,9 +47,11 @@ RATIOS = ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9")
 
 
 USAGE = """วิธีใช้ (python3 imagestudio.py):
-  gen  "prompt" [--ratio 16:9] [--tier 256|512|768|1024] [--template cine] [--lora none] [--count 4]       สร้างภาพ (ค่าเริ่มต้นดูใน defaults.json) · --count = กี่ seed (gen/edit/ref/remove)
+  gen  "prompt" [--quality quick|standard|high] [--ratio 16:9] [--tier 256|512|768|1024] [--template cine] [--lora none] [--count 4]       สร้างภาพ (ค่าเริ่มต้นดูใน defaults.json) · --count = กี่ seed (gen/edit/ref/remove)
+       --quality (gen/edit/ref): quick = 4 สเต็ปด้วยไฟล์เสริม Lightning (ค่าเริ่มต้น ~25 วินาที) · standard = โมเดลเต็ม (เลือกให้เองเมื่อใช้ LoRA, สเต็ป, CFG, negative หรือมาสก์) · high = โมเดลเต็มที่ราว 1344 px
+  continue --image ภาพ.png [--image ..] [--prompt "บรรยายทั้งภาพ"]      ทำภาพที่ชอบต่อแบบละเอียด: คนเดิม ท่าเดิม ฉากเดิม ใหญ่ขึ้นและคมขึ้น (~1.5 นาทีต่อภาพ สูงสุด 8 ภาพ; --prompt เฉพาะภาพที่ไม่ได้วาดจากที่นี่หรือผ่านการแก้มา)
   edit "คำสั่งแก้" --image ภาพ.png [--strength 0.7]                                              แก้ภาพ 1 รูป (ผลลัพธ์ขนาดเท่าต้นฉบับ; ต้นฉบับใหญ่กว่า 1024 จะถูกย่อเหลือ ~1024 และได้ขนาดนั้น; ระบุ --ratio = ขนาดใหม่)
-  ref  "prompt" --image a.png --image b.png                                                   ภาพอ้างอิงหลายรูป (สูงสุด 4 รูป ระบบย่อเหลือ 512 px ตอนประมวลผล ผลลัพธ์ยังได้ขนาดตาม --ratio/--tier)
+  ref  "prompt" --image a.png --image b.png                                                   ภาพอ้างอิงหลายรูป (สูงสุด 4 รูป ระบบย่อภาพตอนประมวลผล ผลลัพธ์ยังได้ขนาดตาม --ratio/--tier) · ย้ายคนไปฉากใหม่: บรรยายฉากใหม่ให้ครบและบอกว่าของเดิมหายไป เช่น "the pier and the sea are gone" ไม่อย่างนั้นฉากเดิมติดมา
   grid --image f.jpg                         ภาพตารางกำกับพิกัด 0–1 (ใช้ Read ดู) · พิกัดที่ใส่ในคำสั่งอื่นเป็น "x,y" สัดส่วน 0–1 (ค่า >1 = พิกเซล)
   segment --image f.jpg --object "x,y;x,y" [--object ...] [--minus "x,y"]   คลิกเลือกวัตถุ (หนึ่ง --object = หนึ่งวัตถุ จุดในวัตถุเดียวกันคั่นด้วย ;) ได้ mask + overlay สีเขียวให้ตรวจ
   remove --image f.jpg --object "x,y" --name "the man"      ลบวัตถุ (ต้องระบุชื่อสั้นๆ เช่น the man) ใช้ --dry-run ดูพื้นที่ที่จะวาดใหม่ก่อน (ราว 4 นาทีต่อภาพ)
@@ -76,6 +79,9 @@ HINTS = (  # (substring of the error, what to do about it) — first match wins
     ("ต้องระบุวัตถุ", "ใส่ --object \"x,y\" (ดูพิกัดด้วย grid) หรือ --mask ไฟล์.png จาก `segment`"),
     ("เลือกพื้นที่ไม่สำเร็จ", "ตัวเลือกวัตถุ (SAM) ล้ม ตรวจว่าพิกัดอยู่ในภาพ ลอง `imagestudio.py status`"),
     ("ต้องใช้ Pillow", "รันด้วย .venv/bin/python imagestudio.py ... ในโฟลเดอร์โปรแกรม (python3 ของระบบไม่มี Pillow/numpy)"),
+    ("ไฟล์เสริมของโหมด quick", "โหลด: `imagestudio.py models download qwen-image-quick` (67 MB) หรือสั่งด้วย --quality standard"),
+    ("โหมด quick", "ไม่ใส่ --quality ก็ได้: โปรแกรมเลือก standard ให้เองเมื่อใช้ --lora --steps --guidance --negative หรือ --step-cache"),
+    ("ไม่รู้คำอธิบายของภาพนี้", "continue --image f.png --prompt \"บรรยายทั้งภาพ: ใคร ทำอะไร ที่ไหน แสงแบบไหน\" (เปิดดูภาพก่อนเขียน)"),
     ("prompt", "ใส่ prompt เป็นอาร์กิวเมนต์แรก หรือใช้ --template <id> (ดูรายการด้วย `imagestudio.py templates`)"),
     ("timeout", "งานยังรันอยู่ ตรวจต่อด้วย `imagestudio.py job <id>` (edit ใช้ ~3 นาที) ครั้งหน้าใช้ --no-wait"),
 )
@@ -360,7 +366,7 @@ def wait(job_id: str, timeout: int, out: str | None) -> dict:
                 except OSError as exc:   # the picture exists: say where it is instead of losing it behind a traceback
                     return {"status": "done", "path": str(path), "size": png_size(path), "seed": (job.get("params") or {}).get("seed"), "seconds": job.get("seconds"), "job": job_id, "warning": f"คัดลอกไป --out ไม่ได้ ({exc.strerror or exc}); ใช้ไฟล์เดิมแทน"}
             params = job.get("params") or {}
-            return {"status": "done", "path": str(path), "size": png_size(path), "seed": params.get("seed"), "seconds": job.get("seconds"), "job": job_id}
+            return {"status": "done", "path": str(path), "size": png_size(path), "seed": params.get("seed"), "quality": params.get("quality"), "seconds": job.get("seconds"), "job": job_id}
         if job.get("status") in ("error", "cancelled"):
             return {"status": job["status"], "error": job.get("error"), "job": job_id}
         time.sleep(3)
@@ -382,7 +388,7 @@ def finish(resp: dict, args, extra: dict | None = None) -> dict:
     extra = extra or {}
     ids = resp.get("ids") or [resp["id"]]
     if args.no_wait:
-        return {"status": "queued", "job": ids[0], **({"jobs": ids} if len(ids) > 1 else {}), **extra}
+        return {"status": "queued", "job": ids[0], **({"quality": resp["quality"]} if resp.get("quality") else {}), **({"jobs": ids} if len(ids) > 1 else {}), **extra}
     if len(ids) == 1:
         return {**wait(ids[0], args.timeout, args.out), **extra}
     deadline = time.time() + args.timeout
@@ -397,7 +403,7 @@ def finish(resp: dict, args, extra: dict | None = None) -> dict:
 def submit(args, mode: str) -> dict:
     body = {"mode": mode, "prompt": args.prompt or "", "template": args.template, "negative": args.negative,
             "steps": args.steps, "guidance": args.guidance, "seed": args.seed,
-            "lora_scale": args.lora_scale, "strength": getattr(args, "strength", None), "tier": args.tier, "count": args.count}  # tier None: the server uses the LoRA's recommended size
+            "quality": args.quality, "lora_scale": args.lora_scale, "strength": getattr(args, "strength", None), "tier": args.tier, "count": args.count}  # tier None: the server uses the LoRA's recommended size
     if args.step_cache:
         body["step_cache"] = 0.25 if args.step_cache == "on" else 0
     if args.lora is not None:   # omitted -> the server applies defaults.json (lora, steps, CFG, size, negative)
@@ -418,6 +424,17 @@ def submit(args, mode: str) -> dict:
         body.update(mask=data_url(str(mask_file)), mask_shape=args.mask_shape, mask_grow=round(args.mask_grow / 100 * max(size)))
     ensure_server()
     resp = call("/api/generate", body)
+    if "id" not in resp:
+        return {"status": "error", "error": resp.get("error", "สั่งงานไม่สำเร็จ")}
+    return finish(resp, args)
+
+
+def continue_command(args) -> dict:
+    """Earlier pictures, drawn on in detail by the full model: each keeps its people, pose and scene."""
+    pictures = [picture_path(p) for p in args.image]
+    ensure_server()
+    inside = lambda p: Path(p).resolve().parent == (ROOT / "outputs").resolve()   # by name: the server knows its prompt and seed
+    resp = call("/api/continue", {"refs": [Path(p).name if inside(p) else data_url(p) for p in pictures], "prompt": args.prompt, "seed": args.seed})
     if "id" not in resp:
         return {"status": "error", "error": resp.get("error", "สั่งงานไม่สำเร็จ")}
     return finish(resp, args)
@@ -552,6 +569,9 @@ def main() -> None:
         p.add_argument("--template", default="", help="id จาก `templates` เช่น cine, bw, anime")
         p.add_argument("--ratio", choices=RATIOS, help="อัตราส่วนภาพ (โหมด edit: ไม่ใส่ = ขนาดเดิม)")
         p.add_argument("--tier", type=int, help="ขนาดโดยประมาณ ด้านละกี่พิกเซล: 256 จิ๋ว (เร็วสุด ไว้ทำภาพตัวอย่าง) / 512 เล็ก / 768 กลาง / 1024 ใหญ่ (ไม่ใส่ = ตาม LoRA ที่ใช้ หรือ 768)")
+        p.add_argument("--quality", choices=("quick", "standard", "high"),
+                       help="quick (ค่าเริ่มต้น) 4 สเต็ป เร็วราว 6 เท่า ใช้กับ --lora --steps --guidance --negative --step-cache ไม่ได้ / standard โมเดลเต็ม 25 สเต็ป / "
+                            "high โมเดลเต็มที่ ~1344 px (ไม่ดู --tier); ไม่ใส่ = quick หรือ standard ถ้าใช้ตัวเลือกที่ quick ไม่มี หรือมี --mask")
         p.add_argument("--negative", default="")
         p.add_argument("--step-cache", choices=("on", "off"), help="เร่งความเร็ว (ไม่ใส่ = ตาม defaults.json)")
         p.add_argument("--steps", type=int)
@@ -574,6 +594,13 @@ def main() -> None:
     edit.add_argument("--mask-grow", type=float, default=0, help="ขยายขอบมาสก์เป็น %% ของด้านยาว (ลบวัตถุ 8)")
     edit.add_argument("--mask-shape", choices=("outline", "box"), default="outline", help="outline = ตามขอบมาสก์, box = กรอบสี่เหลี่ยมรอบมาสก์")
     common(sub.add_parser("ref", help="ภาพอ้างอิงหลายรูป + prompt"), image=True)
+    co = sub.add_parser("continue", help="ทำภาพที่ชอบต่อแบบละเอียด: ภาพเดิม ใหญ่ขึ้น คมขึ้น (~1.5 นาทีต่อภาพ)")
+    co.add_argument("--image", action="append", required=True, help="ภาพที่เคยสร้าง (ใส่ซ้ำได้ ไม่เกิน 8)")
+    co.add_argument("--prompt", default="", help="บรรยายทั้งภาพตามที่เห็น: จำเป็นเฉพาะภาพที่ไม่ได้สร้างจากที่นี่ หรือภาพที่แก้มา (ส่งทีละภาพ)")
+    co.add_argument("--seed", type=int)
+    co.add_argument("--out", help="คัดลอกผลลัพธ์ไปที่ path นี้")
+    co.add_argument("--no-wait", action="store_true")
+    co.add_argument("--timeout", type=int, default=540)
     def select_args(p, needs_image=True):
         p.add_argument("--image", required=needs_image, help="ไฟล์ภาพ")
         p.add_argument("--object", action="append", help="วัตถุหนึ่งชิ้น: \"x,y\" หรือหลายจุดคั่นด้วย ; (ใส่ซ้ำได้ = หลายวัตถุ) พิกัด 0–1 หรือพิกเซล")
@@ -654,6 +681,8 @@ def main() -> None:
         use_venv()
         import picture_text
         result = picture_text.guide() if args.guide else picture_text.templates()
+    elif args.cmd == "continue":
+        result = continue_command(args)
     elif args.cmd in ("gen", "edit", "ref"):
         result = submit(args, {"gen": "generate", "edit": "edit", "ref": "reference"}[args.cmd])
     else:
@@ -663,7 +692,7 @@ def main() -> None:
             result = {"status": "ok" if result.get("ok") else "error", **result}
         elif args.cmd == "status":
             state = call("/api/state")
-            result = {k: state[k] for k in ("model_ready", "edit_ready", "busy")} | {"loras": [l["id"] for l in state["loras"]]}
+            result = {k: state[k] for k in ("model_ready", "edit_ready", "quick_ready", "busy")} | {"loras": [l["id"] for l in state["loras"]]}
         elif args.cmd == "templates":
             result = [{"id": t["id"], "name": t["name"], "tone": t["tone"]} for t in call("/api/templates")]
         elif args.cmd == "loras":

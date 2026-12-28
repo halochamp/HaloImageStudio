@@ -132,7 +132,7 @@ def edit_call(path, body=None, timeout=60):
     if path == "/api/generate": sent_body.update(body); return {"id": "j1"}
     return {}
 cli.call = edit_call
-eargs = argparse.Namespace(prompt="x", template="", negative="", steps=None, guidance=None, seed=1, lora_scale=1.0, strength=None, tier=None, step_cache=None,
+eargs = argparse.Namespace(prompt="x", quality=None, template="", negative="", steps=None, guidance=None, seed=1, lora_scale=1.0, strength=None, tier=None, step_cache=None,
                            lora=None, ratio=None, image=[photo], mask=str(file_mask), mask_grow=3.0, mask_shape="box", no_wait=True, timeout=1, out=None, count=1)
 r = cli.submit(eargs, "edit")
 check(sent_body.get("mask_grow") == round(0.03 * 400) and sent_body.get("mask_shape") == "box" and sent_body["mask"].startswith("data:image/png"), f"edit --mask body {sent_body.keys()}")
@@ -239,6 +239,21 @@ if cli.server_up():
     if r.get("path"): Path(r["path"]).unlink(missing_ok=True); Path(r["path"]).with_suffix(".json").unlink(missing_ok=True)
 else:
     bad.append("the live part needs the server up (./start.sh)")
+
+# ---- quality goes to the server; continue sends a gallery picture by name (the server knows its prompt) and another file as data
+sent = []
+cli.ensure_server = lambda: None
+cli.call = lambda path, body=None, timeout=60: (sent.append((path, body)), {"id": "a", "ids": ["a"], "quality": "high"})[1]
+eargs.quality = "high"; r = cli.submit(eargs, "edit")
+check(sent[-1][1]["quality"] == "high" and r == {"status": "queued", "job": "a", "quality": "high"}, f"--quality: {r!r}")
+own = cli.ROOT / "outputs" / "zz-continue-test.png"; own.write_bytes(Path(photo).read_bytes())
+try:
+    cargs = argparse.Namespace(image=[own.name, photo], prompt="", seed=None, no_wait=True, timeout=1, out=None)
+    r = cli.continue_command(cargs)
+    path, body = sent[-1]
+    check(path == "/api/continue" and body["refs"][0] == own.name and body["refs"][1].startswith("data:image/") and r["status"] == "queued", f"continue sent {path} {str(body)[:120]}")
+finally:
+    own.unlink()
 
 print("FAIL" if bad else "OK")
 for b in bad: print("  -", b)

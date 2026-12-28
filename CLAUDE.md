@@ -12,6 +12,8 @@ Measurements behind the defaults: [`docs/NOTES.md`](docs/NOTES.md). Licences and
 
 ```bash
 .venv/bin/python imagestudio.py gen  "an orange cat on a windowsill" --ratio 16:9 --tier 768
+.venv/bin/python imagestudio.py gen  "..." --quality standard      # quick (default, 4 steps) | standard (full model) | high (~1344 px)
+.venv/bin/python imagestudio.py continue --image outputs/a.png     # a picture you like, finished in detail: same people, pose and scene
 .venv/bin/python imagestudio.py gen  --template cine
 .venv/bin/python imagestudio.py edit "change the shirt to red" --image photo.png
 .venv/bin/python imagestudio.py ref  "person from image 1 wearing the jacket from image 2" --image a.png --image b.png
@@ -29,7 +31,9 @@ Measurements behind the defaults: [`docs/NOTES.md`](docs/NOTES.md). Licences and
 
 - Every command prints one JSON object; errors carry a `hint`. Coordinates are `"x,y"` as fractions 0-1 (0,0 = top-left); `grid` draws a line every 0.1.
 - `remove` needs `--name` (a short plain noun: "the man", never colours or clothes) and always `--dry-run` first: the yellow region is what gets repainted.
-- Edits take ~3-4 minutes: run with `--no-wait` and then `wait <id>` (blocks <= 100 s per call), or use your tool's background mode.
+- **Quality** (`choose_quality` in `server.py`, numbers in `docs/NOTES.md` section 21): nothing asked = `quick` when its add-on (`models download qwen-image-quick`) is here;
+  a LoRA, steps, CFG, negative, step cache or a mask = `standard` by itself; an explicit `quick` with a LoRA or such a setting is refused with the way out. The page has the same rule (`usualQuality`): change both.
+- Quick edits take ~45 s but may slide the picture sideways by 4-8 %: use `--quality standard` (~3-4 minutes) when things must stay in place; high ones ~13 minutes: run with `--no-wait` and then `wait <id>` (blocks <= 100 s per call), or use your tool's background mode.
 - Ratios 1:1 4:3 3:4 3:2 2:3 16:9 9:16 21:9. `--tier` 256 / 512 / 768 / 1024. Defaults are in `defaults.json`.
 - LoRAs: any `*.safetensors` placed in `$HALO_MODELS_DIR/ImageStudio/loras` is listed by `imagestudio.py loras`. None is bundled.
 
@@ -47,7 +51,7 @@ The server never refuses a job on memory grounds; a job that runs out of memory 
 - `add_mflux_metadata.py` converts the mlx-community 4-bit download into the layout mflux loads (`--keep-vision` = the editing layout)
 - `model_manager.py` downloads and deletes models (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
   `model_list.py` what this studio offers · `weights/manifest_*.txt` `repo@revision|path|size|sha256|place` · state and logs in `model_state/` (git-ignored)
-- Weights live outside the repository: `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Overrides: `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS`, `IMAGESTUDIO_PORT`.
+- Weights live outside the repository: `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Overrides: `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS`, `IMAGESTUDIO_QUICK_LORA`, `IMAGESTUDIO_PORT`.
 
 ## Tests
 
