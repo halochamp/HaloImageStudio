@@ -43,7 +43,7 @@ else:
     check(r["start"]["on"] == "quick" and not r["start"]["full"] and r["start"]["tiers"], f"start: {r['start']}")
     for name in ("quick", "quickAgain"):
         check(r[name]["quality"] == "quick" and not {"steps", "guidance", "negative"} & set(r[name]) and not r[name]["lora"], f"{name}: {r[name]}")
-    check(r["moves"] == [True, False, False], f"the note about quick edits: {r['moves']}")
+    check(r["moves"] == [False, False, False], f"no quality warns of a sliding picture since the add-on is weaker for edits: {r['moves']}")
     check(r["ownSteps"] == "standard", f"own steps: {r['ownSteps']}")
     check(r["high"]["on"] == "high" and r["high"]["full"] and not r["high"]["tiers"] and not r["high"]["cache"] and "1344 × 1344" in r["high"]["size"], f"high: {r['high']}")
     check((r["highOrder"]["quality"], r["highOrder"]["width"], r["highOrder"]["step_cache"]) == ("high", 1344, 0), f"high order: {r['highOrder']}")

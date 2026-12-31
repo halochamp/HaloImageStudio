@@ -250,12 +250,12 @@ result stays at that ~1024 size (user: "the output is then 1024"). Mode `referen
 
 ## 21. Quality modes and "continue in detail"
 
-Measured on an M5 with 48 GB through `lowram.py`, beside a running 35B chat model (process footprint, seed 11, mflux 0.24.0):
+Measured on an M5 with 48 GB through `lowram.py`, beside a running 35B chat model (process footprint, seed 11, mflux 0.24.0; the other quick rows are from the 4 steps used until 2026-12-31):
 
 | Run | Time | Footprint |
 |---|---|---|
-| quick, new picture 1024 x 1024 | 24 s | 5.5 GiB |
-| quick edit 1024 x 1024, K/V cache off (chosen) | 43 s | 8.7 GiB |
+| quick, new picture 1024 x 1024 | 30 s (4 steps: 24 s) | 5.5 GiB |
+| quick edit 1024 x 1024, K/V cache off (chosen) | 60 s (4 steps: 43 s) | 8.3-8.7 GiB |
 | quick edit, K/V cache on | 32 s | 10.7 GiB |
 | quick, 2 references read at 768 px, cache off (chosen) | 43 s | 8.1 GiB |
 | quick, 2 references read at 512 px | 30 s | 7.1 GiB |
@@ -266,18 +266,18 @@ Measured on an M5 with 48 GB through `lowram.py`, beside a running 35B chat mode
 | high edit at 1344 px, cache on | 17 s a step | 17.9 GiB |
 | high, 2 references read at 1024 px, cache off (chosen) | 34 s a step | 9.3 GiB |
 
-- **Quick** = the distilled LoRA [lightx2v/Qwen-Image-2.1-Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) on its trained schedule
-  (sigma 1, 0.75, 0.5, 0.25, resolution shift, no terminal rescale), guidance 1, applied beside the 4-bit weights and never baked into them. Other step
-  counts or CFG do not fit what it was trained for, so they are not offered.
+- **Quick** = the distilled LoRA [lightx2v/Qwen-Image-2.1-Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) in 6 even steps (resolution shift, no terminal rescale), guidance 1, applied beside the 4-bit weights and never baked into them. CFG does not fit what it was trained for, and steps and
+  strength go together (below), so neither is offered.
 - **A mask starts at standard:** the quick removal took the man away but left a seam in the sky and a doubled net; the removal recipe of section 8 was
   tuned with the full model. An explicit `--quality quick` still works there.
 - **Continue** = image to image from 76 % of the steps by the full model with the picture's own prompt, seed and LoRA (from its `.json`). The source is
   encoded in ONE piece in its own process: encoding in tiles changes the latents and gives milky eyes. An edited picture has only an instruction, not a
   description, so `continue` asks for one.
-- **A quick edit slides the picture sideways** by 4-8 % of its width, always to the left (10 edits of 5 pictures at about 1024 px, 5 of them the same lighthouse or its crops; a standard edit of the same picture and seed: 0 px).
-  The add-on does it, not the 4 steps: the full model alone in the same 4 steps stayed in place, but new scenes came out blurred. Not the cause or no cure: the K/V
-  cache, the wording ("keep the framing"), the add-on at 0.7, or left out of the first steps, or kept off the input picture's tokens. So the page says it under the
-  quality buttons: when things must stay where they are, use standard. For a small change, `--quality standard --steps 8 --guidance 1` took 48 s and stayed in place (one picture).
+- **A quick edit moves less than 1 % since 2026-12-31.** As trained (4 steps, strength 1.0) the add-on slid the whole picture 4-8 % of its width to the left. The
+  weaker it is, the smaller the shift: 5-7 % at 1.0 and 0.8, 3.7 % at 0.6, about none at 0.4 (measured in MCP-ImageGen). Here, same 1024 px picture and seed: a portrait
+  6.1 % before, 0.0 % now; a house by a lake 64-77 px before, 2-8 px now. To the pixel: standard. So edits, references and masks use 6 steps at 0.4. The K/V cache, the wording or leaving the add-on out of the first steps had not cured it.
+- **New pictures: 6 even steps at strength 0.8** instead of 4 at 1.0, which left double edges and a haze in hair, leaves and rigging and followed the prompt
+  less exactly. More steps at 1.0 clear the edges but keep the hard, rough skin. 1024 x 1024: 30 s and 5.5 GiB (was 21 s); an edit 60 s and 8.3 GiB (was 43 s).
 - **A reference picture's place stays unless the words remove it** (quick and standard, same seed): "the old man from image 1 drinks tea in a small
   kitchen" gave a kitchen standing on his pier. "A new photo indoors: ... sits at the table of a small kitchen ... The pier, the sea and the net are gone."
   gave the kitchen.

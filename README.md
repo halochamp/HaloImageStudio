@@ -10,7 +10,7 @@ Everything runs on your Mac: no remote image API, no account.
 ## Features
 
 - **Create** from a prompt, with 13 tone cards (photo, portrait, golden hour, cinematic, film, B&W, neon, anime, watercolour, oil, product, pastel, dark), 8 ratios, 4 sizes (256-1024 px), up to 8 pictures per order.
-- **Three qualities**: **quick** (4 steps with the 67 MB [Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) add-on, about 25 s for a 1024 px picture, the default once it is downloaded), **standard** (the full model; steps, CFG and LoRAs are yours to set) and **high** (the full model at about 1344 px).
+- **Three qualities**: **quick** (6 steps with the 67 MB [Lightning](https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning) add-on, about 30 s for a 1024 px picture, the default once it is downloaded), **standard** (the full model; steps, CFG and LoRAs are yours to set) and **high** (the full model at about 1344 px).
 - **Continue in detail**: press one button under a picture you like and the full model finishes it: same people, same pose, same scene, larger and sharper, in about 1.5 minutes.
 - **Edit** a picture with an instruction: free edit, remove an object, replace, face, outfit, background, outpaint, restyle.
 - **Click to select** (SAM 2.1 Tiny): click an object to get a mask, then remove it (the validated "box + 8 % margin" recipe) or cut it out in seconds without any AI repaint.
@@ -65,7 +65,7 @@ Weights live **outside** the repository in `$HALO_MODELS_DIR/ImageStudio` (defau
 .venv/bin/python imagestudio.py stop                                           # closes the program and returns all RAM
 ```
 
-Quick edits take about 45 s and may slide the picture sideways by 4-8 %; standard edits (3-4 minutes) keep everything in its place, high ones take about 13 minutes: add `--no-wait` and then `wait <id>`. A new 512 px 16:9 picture took about 45 s on an M5. Thai guide: [`GUIDE_TH.md`](GUIDE_TH.md). Measurements: [`docs/NOTES.md`](docs/NOTES.md).
+Quick edits take about 60 s and move the picture by less than 1 %, standard ones 3-4 minutes, high ones about 13 minutes: add `--no-wait` and then `wait <id>`. A new 512 px 16:9 picture took about 45 s on an M5. Thai guide: [`GUIDE_TH.md`](GUIDE_TH.md). Measurements: [`docs/NOTES.md`](docs/NOTES.md).
 
 ## Configuration
 

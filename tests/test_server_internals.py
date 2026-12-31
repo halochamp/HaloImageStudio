@@ -377,6 +377,14 @@ check("67 MB" in quality_of(quality="quick"), f"Q1 quick without the add-on must
 _, state = call("/api/state"); check(state["quick_ready"] is False, "Q1 the page must know that the add-on is missing")
 with QUICK.open("wb") as f: f.truncate(server.QUICK_LORA_BYTES)
 
+# Q3 the add-on's recipe: strong enough for a new picture, weak enough that an edited picture stays in place (at 0.6 it slid 4 % to the left)
+import lowram
+for kind, scale in (("generate", "0.8"), ("edit", "0.4")):
+    flags = lowram._use_quick_lora("x.safetensors", kind)
+    check(flags[flags.index("--lora") + 1:][:2] == ["x.safetensors", scale] and flags[flags.index("--steps") + 1] == "6", f"Q3 {kind}: {flags}")
+from mflux.models.qwen21.model.qwen21_scheduler import ViggleTurboScheduler
+check(ViggleTurboScheduler.SIGMA_NODES == (1.0, 0.8333, 0.6667, 0.5, 0.3333, 0.1667), f"Q3 six even steps: {ViggleTurboScheduler.SIGMA_NODES}")
+
 # Q2 the commands: quick brings no steps, CFG, negative or other LoRA; high is large and has no K/V cache
 def value(cmd, flag): return cmd[cmd.index(flag) + 1] if flag in cmd else None
 c = cmd_for({"mode": "generate", "quality": "quick", "steps": None, "guidance": None, "negative": "", "width": 512, "height": 512}, [])

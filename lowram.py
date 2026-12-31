@@ -22,7 +22,7 @@ edit measurably (mean diff 3.9/255 against 1.1 for everything else together).
 
 Two ways of drawing that mflux's CLIs do not have (the same recipes as ENDEAVOR_AGENTIC/MCP-imageGen worker.py):
 
-* ``--quick-lora FILE``: the distilled LoRA Qwen-Image-2.1-Lightning in the 4 steps it was trained on. No CFG, never baked: 4-bit
+* ``--quick-lora FILE``: the distilled LoRA Qwen-Image-2.1-Lightning in 6 even steps, weaker than trained. No CFG, never baked: 4-bit
   weights would round most of its small update away;
 * ``--continue-from PICTURE --start-step N`` (generate only): the picture, already at the output size, is encoded, noised as far as
   step N and drawn on from there. Its encode is one piece in a process of its own: in tiles the latents are far off (milky eyes),
@@ -48,7 +48,10 @@ DECODE_TILE_PX = int(os.environ.get("LOWRAM_TILE", "512"))
 ENCODE_TILE_PX = int(os.environ.get("LOWRAM_ENCODE_TILE", "0"))   # 0 = mflux's own single pass (exact); see docs/NOTES.md section 18
 ENCODE_OVERLAP_PX = 64
 GIB = 2**30
-QUICK_SIGMA_NODES = (1.0, 0.75, 0.5, 0.25)   # the nodes the Lightning LoRA was trained on: other steps, CFG or a step cache break it
+# Trained on 4 steps at full strength, the Lightning LoRA leaves double edges and a haze in fine parts (hair, leaves) and slides an edited
+# picture to the left, less the weaker it is. Six even steps are clear at 0.8, and an edit moves less than 1 % at 0.4. CFG or a step cache break it.
+QUICK_STEPS = 6
+QUICK_LORA_SCALE = {"generate": "0.8", "edit": "0.4"}
 
 
 def _start_footprint_monitor() -> list[float]:
@@ -124,7 +127,7 @@ def _patch_edit() -> None:
     edit.__init__ = init
 
 
-def _use_quick_lora(lora: str) -> list[str]:
+def _use_quick_lora(lora: str, kind: str) -> list[str]:
     """Teaches mflux the LoRA's schedule and its key names; returns the CLI flags that go with it."""
     import mlx.core as mx
     from mflux.models.qwen21.model.qwen21_scheduler import ViggleTurboScheduler
@@ -135,7 +138,7 @@ def _use_quick_lora(lora: str) -> list[str]:
         return (latents.astype(mx.float32) + noise.astype(mx.float32) * dt).astype(latents.dtype)
 
     # mflux has this kind of schedule (raw nodes, the resolution shift, no terminal rescale) for one other LoRA, and both CLIs know its name
-    ViggleTurboScheduler.SIGMA_NODES = QUICK_SIGMA_NODES
+    ViggleTurboScheduler.SIGMA_NODES = tuple(round(1 - n / QUICK_STEPS, 4) for n in range(QUICK_STEPS))
     ViggleTurboScheduler.step = step
 
     mapping = Qwen21LoRAMapping.get_mapping()   # mflux reads "lora_A"/"lora_B" names only; this file says "lora.down"/"lora.up"
@@ -144,7 +147,7 @@ def _use_quick_lora(lora: str) -> list[str]:
                                        (target.possible_up_patterns, ".lora_B.weight", ".lora.up.weight")):
             patterns += [name.replace(theirs, ours) for name in patterns if name.endswith(theirs)]
     Qwen21LoRAMapping.get_mapping = staticmethod(lambda: mapping)
-    return ["--scheduler", "viggle_turbo", "--steps", str(len(QUICK_SIGMA_NODES)), "--guidance", "1", "--lora", lora, "1.0", "--no-bake-lora"]
+    return ["--scheduler", "viggle_turbo", "--steps", str(QUICK_STEPS), "--guidance", "1", "--lora", lora, QUICK_LORA_SCALE[kind], "--no-bake-lora"]
 
 
 def _source_latents(picture: str) -> str:
@@ -237,7 +240,7 @@ def main() -> int:
         (_patch_generate if kind == "generate" else _patch_edit)()
         rest = _with_flags(kind, rest)
     if quick:
-        rest += _use_quick_lora(quick)
+        rest += _use_quick_lora(quick, kind)
     if source:
         rest += _continue_picture(source, int(start or 0), rest)
     if os.environ.get("STEP_PREVIEW"):

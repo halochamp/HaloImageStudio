@@ -34,7 +34,7 @@ MODELS = [
     {"id": "qwen-image", "title": "Qwen Image 2.1 · สร้างภาพ", "about": "สร้างภาพจากข้อความ", "ram_gib": 7, "parts": ["qwen-source", "qwen-draw"], **QWEN},
     {"id": "qwen-image-edit", "title": "Qwen Image 2.1 · แก้ภาพและใช้ภาพอ้างอิง", "about": "แก้ภาพ ลบวัตถุ และรวมภาพอ้างอิง (ไฟล์ต้นทาง 10.5 GB ใช้ร่วมกับตัวสร้างภาพ)",
      "ram_gib": 15, "parts": ["qwen-source", "qwen-edit"], **QWEN},
-    {"id": "qwen-image-quick", "title": "ไฟล์เสริมโหมดเร็ว · Lightning", "about": "วาดและแก้ภาพใน 4 สเต็ป ราวครึ่งนาทีต่อภาพ ใช้คู่กับโมเดลด้านบน", "ram_gib": 9,
+    {"id": "qwen-image-quick", "title": "ไฟล์เสริมโหมดเร็ว · Lightning", "about": "วาดและแก้ภาพใน 6 สเต็ป สร้างราวครึ่งนาที แก้ราวหนึ่งนาที ใช้คู่กับโมเดลด้านบน", "ram_gib": 9,
      "parts": ["qwen-quick"], "license": "ไฟล์ต่อยอดจาก Qwen Image 2.1: ใช้ตาม Qwen Research License ห้ามใช้เชิงพาณิชย์",
      "license_url": "https://huggingface.co/lightx2v/Qwen-Image-2.1-Lightning", "where": "~/Models/ImageStudio/Qwen-Image-2.1-Lightning"},
     {"id": "sam", "title": "SAM 2.1 Tiny · เลือกวัตถุ", "about": "คลิกเลือกวัตถุในภาพเพื่อแก้ ลบ หรือตัดพื้นหลัง", "ram_gib": 1, "parts": ["sam"],

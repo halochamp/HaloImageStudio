@@ -48,7 +48,7 @@ RATIOS = ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9")
 
 USAGE = """วิธีใช้ (python3 imagestudio.py):
   gen  "prompt" [--quality quick|standard|high] [--ratio 16:9] [--tier 256|512|768|1024] [--template cine] [--lora none] [--count 4]       สร้างภาพ (ค่าเริ่มต้นดูใน defaults.json) · --count = กี่ seed (gen/edit/ref/remove)
-       --quality (gen/edit/ref): quick = 4 สเต็ปด้วยไฟล์เสริม Lightning (ค่าเริ่มต้น ~25 วินาที) · standard = โมเดลเต็ม (เลือกให้เองเมื่อใช้ LoRA, สเต็ป, CFG, negative หรือมาสก์) · high = โมเดลเต็มที่ราว 1344 px
+       --quality (gen/edit/ref): quick = 6 สเต็ปด้วยไฟล์เสริม Lightning (ค่าเริ่มต้น ~30 วินาที) · standard = โมเดลเต็ม (เลือกให้เองเมื่อใช้ LoRA, สเต็ป, CFG, negative หรือมาสก์) · high = โมเดลเต็มที่ราว 1344 px
   continue --image ภาพ.png [--image ..] [--prompt "บรรยายทั้งภาพ"]      ทำภาพที่ชอบต่อแบบละเอียด: คนเดิม ท่าเดิม ฉากเดิม ใหญ่ขึ้นและคมขึ้น (~1.5 นาทีต่อภาพ สูงสุด 8 ภาพ; --prompt เฉพาะภาพที่ไม่ได้วาดจากที่นี่หรือผ่านการแก้มา)
   edit "คำสั่งแก้" --image ภาพ.png [--strength 0.7]                                              แก้ภาพ 1 รูป (ผลลัพธ์ขนาดเท่าต้นฉบับ; ต้นฉบับใหญ่กว่า 1024 จะถูกย่อเหลือ ~1024 และได้ขนาดนั้น; ระบุ --ratio = ขนาดใหม่)
   ref  "prompt" --image a.png --image b.png                                                   ภาพอ้างอิงหลายรูป (สูงสุด 4 รูป ระบบย่อภาพตอนประมวลผล ผลลัพธ์ยังได้ขนาดตาม --ratio/--tier) · ย้ายคนไปฉากใหม่: บรรยายฉากใหม่ให้ครบและบอกว่าของเดิมหายไป เช่น "the pier and the sea are gone" ไม่อย่างนั้นฉากเดิมติดมา
@@ -570,7 +570,7 @@ def main() -> None:
         p.add_argument("--ratio", choices=RATIOS, help="อัตราส่วนภาพ (โหมด edit: ไม่ใส่ = ขนาดเดิม)")
         p.add_argument("--tier", type=int, help="ขนาดโดยประมาณ ด้านละกี่พิกเซล: 256 จิ๋ว (เร็วสุด ไว้ทำภาพตัวอย่าง) / 512 เล็ก / 768 กลาง / 1024 ใหญ่ (ไม่ใส่ = ตาม LoRA ที่ใช้ หรือ 768)")
         p.add_argument("--quality", choices=("quick", "standard", "high"),
-                       help="quick (ค่าเริ่มต้น) 4 สเต็ป เร็วราว 6 เท่า ใช้กับ --lora --steps --guidance --negative --step-cache ไม่ได้ / standard โมเดลเต็ม 25 สเต็ป / "
+                       help="quick (ค่าเริ่มต้น) 6 สเต็ป เร็วราว 5 เท่า ใช้กับ --lora --steps --guidance --negative --step-cache ไม่ได้ / standard โมเดลเต็ม 25 สเต็ป / "
                             "high โมเดลเต็มที่ ~1344 px (ไม่ดู --tier); ไม่ใส่ = quick หรือ standard ถ้าใช้ตัวเลือกที่ quick ไม่มี หรือมี --mask")
         p.add_argument("--negative", default="")
         p.add_argument("--step-cache", choices=("on", "off"), help="เร่งความเร็ว (ไม่ใส่ = ตาม defaults.json)")

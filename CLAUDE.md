@@ -12,7 +12,7 @@ Measurements behind the defaults: [`docs/NOTES.md`](docs/NOTES.md). Licences and
 
 ```bash
 .venv/bin/python imagestudio.py gen  "an orange cat on a windowsill" --ratio 16:9 --tier 768
-.venv/bin/python imagestudio.py gen  "..." --quality standard      # quick (default, 4 steps) | standard (full model) | high (~1344 px)
+.venv/bin/python imagestudio.py gen  "..." --quality standard      # quick (default, 6 steps) | standard (full model) | high (~1344 px)
 .venv/bin/python imagestudio.py continue --image outputs/a.png     # a picture you like, finished in detail: same people, pose and scene
 .venv/bin/python imagestudio.py gen  --template cine
 .venv/bin/python imagestudio.py edit "change the shirt to red" --image photo.png
@@ -33,7 +33,7 @@ Measurements behind the defaults: [`docs/NOTES.md`](docs/NOTES.md). Licences and
 - `remove` needs `--name` (a short plain noun: "the man", never colours or clothes) and always `--dry-run` first: the yellow region is what gets repainted.
 - **Quality** (`choose_quality` in `server.py`, numbers in `docs/NOTES.md` section 21): nothing asked = `quick` when its add-on (`models download qwen-image-quick`) is here;
   a LoRA, steps, CFG, negative, step cache or a mask = `standard` by itself; an explicit `quick` with a LoRA or such a setting is refused with the way out. The page has the same rule (`usualQuality`): change both.
-- Quick edits take ~45 s but may slide the picture sideways by 4-8 %: use `--quality standard` (~3-4 minutes) when things must stay in place; high ones ~13 minutes: run with `--no-wait` and then `wait <id>` (blocks <= 100 s per call), or use your tool's background mode.
+- Quick edits take ~60 s, standard ones ~3-4 minutes, high ones ~13 minutes: run with `--no-wait` and then `wait <id>` (blocks <= 100 s per call), or use your tool's background mode.
 - Ratios 1:1 4:3 3:4 3:2 2:3 16:9 9:16 21:9. `--tier` 256 / 512 / 768 / 1024. Defaults are in `defaults.json`.
 - LoRAs: any `*.safetensors` placed in `$HALO_MODELS_DIR/ImageStudio/loras` is listed by `imagestudio.py loras`. None is bundled.
 

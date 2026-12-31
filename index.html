@@ -387,8 +387,8 @@ const STEP_SECONDS = {generate: 1.7 / (768 * 768), edit: 4.4 / (1024 * 1024)};
 const CFG_FACTOR = 2.2;
 const fmtSecs = s => s < 100 ? Math.round(s) + ' วินาที' : (s / 60).toFixed(1) + ' นาที';
 const effGuidance = () => +$('guidRange').value;
-// quick: 4 steps without CFG; an edit there (and in high) has no K/V cache, so its steps are slower. high: about 1344 x 1344, whatever the buttons say
-const HIGH_PX = 1344, QUICK_STEPS = 4, NO_CACHE_FACTOR = 1.9;
+// quick: 6 steps without CFG; an edit there (and in high) has no K/V cache, so its steps are slower. high: about 1344 x 1344, whatever the buttons say
+const HIGH_PX = 1344, QUICK_STEPS = 6, NO_CACHE_FACTOR = 1.9;
 function estimate(area, kind) {
   const q = quality(), slow = kind === 'edit' && q !== 'standard' ? NO_CACHE_FACTOR : 1;
   if (q === 'quick') return 8 + QUICK_STEPS * area * STEP_SECONDS[kind] * slow;
@@ -426,7 +426,7 @@ const post = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type'
 
 // ---------------- quality ----------------
 const QUALITIES = {
-  quick: ['เร็ว', '4 สเต็ป', 'วาด 4 สเต็ปด้วยไฟล์เสริม Lightning ได้ภาพคมในราวครึ่งนาที · ชอบภาพไหนกด "ทำภาพนี้ต่อแบบละเอียด" ใต้ภาพได้ · สเต็ป, CFG, LoRA และ negative ใช้ได้ในอีกสองแบบ'],
+  quick: ['เร็ว', '6 สเต็ป', 'วาด 6 สเต็ปด้วยไฟล์เสริม Lightning ได้ภาพคมในราวครึ่งนาที · ชอบภาพไหนกด "ทำภาพนี้ต่อแบบละเอียด" ใต้ภาพได้ · สเต็ป, CFG, LoRA และ negative ใช้ได้ในอีกสองแบบ'],
   standard: ['มาตรฐาน', 'โมเดลเต็ม', 'โมเดลเต็ม ปรับสเต็ป, CFG และ LoRA ได้'],
   high: ['ละเอียด', `~${HIGH_PX} px`, 'โมเดลเต็มที่ขนาดใหญ่สุด ช้าที่สุด เหมาะกับภาพที่จะใช้จริง'],
 };
@@ -445,7 +445,7 @@ function renderQuality() {
     b.append(name, Object.assign(document.createElement('small'), {textContent: b.disabled ? 'ยังไม่ได้โหลดไฟล์เสริม' : sub}));
     b.onclick = () => { keep(qualityKey(), id); renderSize(); }; return b;
   }));
-  $('qualHint').textContent = QUALITIES[now][2] + (now === 'quick' && st.mode === 'edit' ? ' · แก้แบบเร็ว ภาพอาจเลื่อนไปด้านข้าง 4–8% ถ้าต้องอยู่ตำแหน่งเดิมพอดีให้ใช้มาตรฐาน' : '') + (missing ? ' · แบบเร็วต้องโหลดไฟล์เสริม 67 MB ก่อน (ปุ่ม โมเดล)' : '');
+  $('qualHint').textContent = QUALITIES[now][2] + (missing ? ' · แบบเร็วต้องโหลดไฟล์เสริม 67 MB ก่อน (ปุ่ม โมเดล)' : '');
   $('fullOnly').hidden = $('negRow').hidden = now === 'quick';
   $('tiers').hidden = now === 'high'; $('cacheRow').style.display = now === 'standard' ? 'flex' : 'none';
 }

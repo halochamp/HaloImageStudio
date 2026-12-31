@@ -68,7 +68,7 @@ def available_loras() -> dict[str, dict]:
     return discover_loras()
 
 
-# How a picture is drawn (`quality`, measured in docs/NOTES.md, "Quality modes"): "quick" = the distilled LoRA Lightning in its own 4 steps, no CFG;
+# How a picture is drawn (`quality`, measured in docs/NOTES.md, "Quality modes"): "quick" = the distilled LoRA Lightning in 6 steps, no CFG;
 # "standard" = the full model with the settings of defaults.json; "high" = the same at ~1.8 megapixels with every step computed.
 QUALITIES = ("quick", "standard", "high")
 HIGH_PX = 1344   # a multiple of 32, as the edit pipeline needs
@@ -92,7 +92,7 @@ def choose_quality(asked: str, full_model_only: list[str], mask: bool) -> str:
         raise BadRequest(f"quality ต้องเป็น {', '.join(QUALITIES)} (ได้ {asked[:20]!r})")
     if asked == "quick":
         if full_model_only:
-            raise BadRequest(f"โหมด quick ใช้ร่วมกับ {', '.join(full_model_only)} ไม่ได้ (มีสูตรตายตัวของตัวเอง 4 สเต็ป): เอาออก หรือใช้ quality standard")
+            raise BadRequest(f"โหมด quick ใช้ร่วมกับ {', '.join(full_model_only)} ไม่ได้ (มีสูตรตายตัวของตัวเอง 6 สเต็ป): เอาออก หรือใช้ quality standard")
         if not quick_ready():
             raise BadRequest("ยังไม่ได้โหลดไฟล์เสริมของโหมด quick (67 MB): กดปุ่ม โมเดล แล้วดาวน์โหลด qwen-image-quick หรือใช้ quality standard")
     if asked:
@@ -682,7 +682,7 @@ def build_command(job: dict, refs: list[Path], output: Path, mask: Path | None =
             cmd += ["--output-resolution", str(REFERENCE_PX[quality])]           # result size this flag would also shrink the result
         # K/V cache in "standard" is ON (mflux default, kept by lowram.py); defaults.json "edit_kv_cache": false turns it off (-5 GiB, +50-80 % time,
         # docs/NOTES.md section 18), true forces it on; anything else ("auto") leaves the default
-        if quality != "standard":   # quick gains little from it in 4 steps, high would need too much memory
+        if quality != "standard":   # quick gains little from it in 6 steps, high would need too much memory
             cmd += ["--no-use-kv-cache"]
         elif d.get("edit_kv_cache") is True:
             cmd += ["--use-kv-cache"]
