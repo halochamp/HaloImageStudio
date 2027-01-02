@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "outputs"
 UPLOADS = ROOT / "uploads"
 STATIC = ROOT / "index.html"
+STATIC_KINDS = {".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp"}      # the files in static/
 BIN = ROOT / ".venv" / "bin"
 # Weights live outside the repository: $HALO_MODELS_DIR/ImageStudio (default ~/Models/ImageStudio), shared with the other Halo studios.
 MODELS_ROOT = Path(os.environ.get("HALO_MODELS_DIR", "~/Models")).expanduser() / "ImageStudio"
@@ -851,6 +852,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             IDLE.used()
             return self.reply(200, STATIC.read_bytes(), "text/html; charset=utf-8")
+        if (kind := STATIC_KINDS.get(Path(path).suffix)) and path == f"/static/{Path(path).name}" and (ROOT / path[1:]).is_file():
+            return self.reply(200, (ROOT / path[1:]).read_bytes(), kind)
         if path == "/models.js":
             return self.reply(200, (ROOT / "models.js").read_bytes(), "text/javascript; charset=utf-8")
         if path == "/api/models":
@@ -1074,6 +1077,8 @@ class Handler(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     """ThreadingHTTPServer without the host-name lookup: its server_bind() calls socket.getfqdn(), a network (DNS) lookup that can take
     half a minute with a slow resolver; the studio talks to 127.0.0.1 and needs no name."""
+
+    request_queue_size = 128      # a page asks for many files at once; with the usual 5 some were refused and a button was missing
 
     def server_bind(self) -> None:
         import socketserver

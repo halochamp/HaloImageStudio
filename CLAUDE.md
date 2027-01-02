@@ -49,6 +49,7 @@ The server never refuses a job on memory grounds; a job that runs out of memory 
 - `imagestudio.py` the CLI · `start.sh` launcher · `lowram.py` the launcher every job goes through
 - `step_preview.py` + `latent_preview.npy` the picture as it looks after each step (`uploads/preview-<job>.jpg`, `preview` in `/api/job`, removed at the end); the same two files are in MCP-ImageGen: change both
 - `add_mflux_metadata.py` converts the mlx-community 4-bit download into the layout mflux loads (`--keep-vision` = the editing layout)
+- `static/` the look: `studio.css` (colours, cards, buttons) and `haloendeavor-logo.svg` are the same in the three Halo*Studio projects: change them together; `en_*.webp` is the mascot (empty page, working page). `server.py` serves only plain file names from it. Tell what the page says in Thai in `models.js` too: `THAI` translates the messages of `model_manager.py`
 - `model_manager.py` downloads and deletes models (page, CLI and install.sh all use it; the same file, `models.js`, `idle_exit.py` and `tests/test_model_manager.py` are in the three Halo*Studio projects: change them together) ·
   `model_list.py` what this studio offers · `weights/manifest_*.txt` `repo@revision|path|size|sha256|place` · state and logs in `model_state/` (git-ignored)
 - Weights live outside the repository: `$HALO_MODELS_DIR/ImageStudio` (default `~/Models/ImageStudio`). Overrides: `IMAGESTUDIO_MODEL`, `IMAGESTUDIO_EDIT_MODEL`, `IMAGESTUDIO_SAM`, `IMAGESTUDIO_LORAS`, `IMAGESTUDIO_QUICK_LORA`, `IMAGESTUDIO_PORT`.
